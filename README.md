@@ -1,0 +1,57 @@
+# Riscaldamento Intelligente
+
+Integrazione per Home Assistant: termostato per zone con schedule settimanale, ferie, boost e
+algoritmo predittivo pensato per impianti a termosifoni in ghisa (alta inerzia termica).
+
+> **Stato: v0.3.0, fase di prova.** Aggiunge il controller (isteresi per la ghisa, tempi minimi,
+> preriscaldo, antigelo, ripiego senza sensori). **Parte in modalità "Solo simulazione"**: decide e
+> registra, ma non aziona i relè finché non spegni l'interruttore `switch.riscaldamento_simulazione`.
+> L'apprendimento del modello termico e la modalità predittiva arrivano con la v0.4.
+
+## Installazione
+
+### Con HACS (repository personalizzato)
+1. HACS → menu ⋮ in alto a destra → **Repository personalizzati**.
+2. Incolla l'URL di questo repository, categoria **Integrazione**, poi **Aggiungi**.
+3. Cerca "Riscaldamento Intelligente" → **Scarica** → riavvia Home Assistant.
+
+### Manuale
+Copia la cartella `custom_components/ghisa_climate` in `/config/custom_components/` e riavvia Home Assistant.
+
+## Configurazione
+1. Impostazioni → Dispositivi e servizi → **Aggiungi integrazione** → "Riscaldamento Intelligente".
+2. Inserisci le impostazioni generali (persone per la presenza, sensore esterno, entità meteo).
+3. Apri **Configura** sull'integrazione e aggiungi le zone (relè, sensori di temperatura con pesi,
+   umidità, finestre). Le modifiche valgono dopo **Salva ed esci**.
+
+## Come decide il target (modalità AUTO)
+override a tempo (boost o regolazione manuale) > ferie > fascia di schedule (ridotta ad "assenza"
+se nessuno è in casa, salvo zone che ignorano la presenza) > preset di default.
+L'antigelo è sempre il minimo. HEAT mantiene un preset; OFF lascia solo l'antigelo.
+
+## Controllo e sicurezza
+- **Simulazione** (predefinita): il controller calcola `richiesta_calore` e `decisione` per ogni zona e
+  scrive il registro, senza toccare i relè. Spegnerla passa al comando reale; riaccenderla spegne i relè
+  che aveva acceso lui.
+- Modalità reale: comanda il relè con `homeassistant.turn_on/turn_off`, ritenta se fallisce e rinvia il
+  comando ogni 15 minuti (configurabile). **Se usi un timer auto-off sullo Shelly, il rinvio deve essere
+  più breve del timer**; uno scatto del timer è indistinguibile da un pulsante premuto.
+- Pulsante fisico o app Shelly: il relè cambiato a mano dà "mano libera" fino al prossimo cambio di
+  fascia (massimo la durata massima di override). L'antigelo ha sempre la precedenza.
+- Preriscaldo: anticipo proporzionale al salto da recuperare (parametro iniziale 40 min/K, poi appreso),
+  disattivabile per zona con `switch.riscaldamento_<zona>_preriscaldo`.
+- Storico a intervalli di 5 minuti per l'apprendimento (30 giorni), registro delle ultime 200 decisioni.
+
+## Servizi (sulle entità climate)
+- `ghisa_climate.boost`: `duration` (ore), `until_next_change`, `temperature` oppure `preset` (default comfort, 2 h)
+- `ghisa_climate.cancel_override`
+- `ghisa_climate.set_schedule`: `{mon: [{start: "06:30", end: "08:30", preset: comfort}], ...}`
+  (fasce dentro lo stesso giorno, fine fino a `24:00`; preset ammessi: comfort, assenza, notte)
+- `climate.set_temperature`: regolazione manuale fino al prossimo cambio di fascia
+
+## API WebSocket (per la card)
+`ghisa_climate/info`, `schedule/get`, `schedule/set`, `holidays/get`, `holidays/set`, `log` (le scritture richiedono un amministratore).
+
+## Test
+    pip install pytest-homeassistant-custom-component
+    pytest
