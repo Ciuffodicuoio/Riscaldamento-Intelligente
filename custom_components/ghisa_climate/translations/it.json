@@ -1,0 +1,315 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Riscaldamento Intelligente",
+        "description": "Impostazioni generali. Le zone (giorno, notte...) si aggiungono subito dopo, da **Configura**.",
+        "data": {
+          "presence_entities": "Sorgenti di presenza",
+          "absence_delay": "Ritardo assenza (minuti)",
+          "outdoor_entity": "Sensore temperatura esterna",
+          "outdoor_fallback_entity": "Sensore esterno alternativo",
+          "weather_entity": "Entità meteo",
+          "sensor_validity": "Validità dei dati dei sensori (minuti)",
+          "max_override": "Durata massima override (ore)",
+          "boost_duration": "Durata predefinita del boost (ore)"
+        },
+        "data_description": {
+          "presence_entities": "Persone o sensori di presenza. Se non ne indichi, si assume sempre presenza.",
+          "absence_delay": "Per quanto tempo devono risultare tutti assenti prima di abbassare la temperatura.",
+          "outdoor_entity": "Sensore esterno principale (idealmente tuo e riparato dal sole).",
+          "outdoor_fallback_entity": "Usato se il principale non è disponibile (per esempio la stazione meteo).",
+          "weather_entity": "Ultima risorsa per la temperatura esterna.",
+          "sensor_validity": "Oltre questo tempo senza aggiornamenti un sensore viene considerato non valido.",
+          "max_override": "Una regolazione manuale o un boost non durano mai più di così.",
+          "boost_duration": "Usata quando il boost non specifica una durata."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Riscaldamento Intelligente è già configurato."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Riscaldamento Intelligente",
+        "description": "Zone configurate: {zones}.\nLe modifiche vengono applicate solo con **Salva ed esci**.",
+        "menu_options": {
+          "general": "Impostazioni generali",
+          "zone_add": "Aggiungi una zona",
+          "zone_edit": "Modifica una zona",
+          "zone_remove": "Rimuovi una zona",
+          "save": "Salva ed esci",
+          "advanced": "Parametri avanzati del controllo"
+        }
+      },
+      "general": {
+        "title": "Impostazioni generali",
+        "data": {
+          "presence_entities": "Sorgenti di presenza",
+          "absence_delay": "Ritardo assenza (minuti)",
+          "outdoor_entity": "Sensore temperatura esterna",
+          "outdoor_fallback_entity": "Sensore esterno alternativo",
+          "weather_entity": "Entità meteo",
+          "sensor_validity": "Validità dei dati dei sensori (minuti)",
+          "max_override": "Durata massima override (ore)",
+          "boost_duration": "Durata predefinita del boost (ore)"
+        },
+        "data_description": {
+          "presence_entities": "Persone o sensori di presenza. Se non ne indichi, si assume sempre presenza.",
+          "absence_delay": "Per quanto tempo devono risultare tutti assenti prima di abbassare la temperatura.",
+          "outdoor_entity": "Sensore esterno principale (idealmente tuo e riparato dal sole).",
+          "outdoor_fallback_entity": "Usato se il principale non è disponibile (per esempio la stazione meteo).",
+          "weather_entity": "Ultima risorsa per la temperatura esterna.",
+          "sensor_validity": "Oltre questo tempo senza aggiornamenti un sensore viene considerato non valido.",
+          "max_override": "Una regolazione manuale o un boost non durano mai più di così.",
+          "boost_duration": "Usata quando il boost non specifica una durata."
+        }
+      },
+      "zone_edit": {
+        "title": "Modifica una zona",
+        "data": {
+          "zone": "Zona"
+        }
+      },
+      "zone_basic": {
+        "title": "Zona: dati principali",
+        "data": {
+          "name": "Nome della zona",
+          "switch": "Relè della valvola di zona",
+          "temp_sensors": "Sensori di temperatura",
+          "ignore_presence": "Ignora la presenza (la zona segue solo le fasce)"
+        },
+        "data_description": {
+          "name": "Per esempio Giorno o Notte. Il nome determina gli identificativi delle entità.",
+          "switch": "Lo Shelly che apre la valvola di zona.",
+          "temp_sensors": "Uno o più sensori: la temperatura di controllo è la loro media pesata.",
+          "ignore_presence": "Consigliato per la zona notte."
+        }
+      },
+      "zone_weights": {
+        "title": "Zona: peso dei sensori",
+        "description": "Più alto è il peso, più il sensore conta nella media. Un peso 0 esclude il sensore dal calcolo."
+      },
+      "zone_extra": {
+        "title": "Zona: umidità e finestre",
+        "data": {
+          "humidity_sensors": "Sensori di umidità",
+          "windows": "Sensori di finestre o porte",
+          "window_open_delay": "Ritardo apertura (minuti)",
+          "window_close_delay": "Ritardo chiusura (minuti)"
+        },
+        "data_description": {
+          "humidity_sensors": "Opzionale. Servirà per la protezione anti-condensa.",
+          "windows": "Opzionale. Con una finestra aperta oltre il ritardo la zona smette di richiedere calore.",
+          "window_open_delay": "Quanto deve restare aperta una finestra prima di sospendere il riscaldamento.",
+          "window_close_delay": "Quanto deve restare chiusa prima di riprendere."
+        }
+      },
+      "zone_remove": {
+        "title": "Rimuovi una zona",
+        "data": {
+          "zone": "Zona"
+        }
+      },
+      "zone_remove_confirm": {
+        "title": "Conferma rimozione",
+        "description": "Stai per rimuovere la zona **{zone}** con tutte le sue entità. L'operazione diventa effettiva con **Salva ed esci**."
+      },
+      "advanced": {
+        "title": "Parametri avanzati",
+        "description": "Valori predefiniti sensati per la ghisa: cambiali solo se sai perché.",
+        "data": {
+          "on_below": "Accendi sotto il target (K)",
+          "off_above": "Spegni sopra il target (K)",
+          "min_on": "Tempo minimo acceso (minuti)",
+          "min_off": "Tempo minimo spento (minuti)",
+          "preheat_min_per_k": "Preriscaldo: minuti per ogni grado (K)",
+          "preheat_max": "Preriscaldo: anticipo massimo (minuti)",
+          "heartbeat": "Rinvio periodico del comando (minuti, 0 = mai)",
+          "history_days": "Giorni di storico conservati"
+        },
+        "data_description": {
+          "heartbeat": "Rimanda lo stato desiderato al relè: deve essere più breve del timer auto-off dello Shelly, se lo usi.",
+          "preheat_min_per_k": "Valore iniziale: in seguito sarà appreso dai dati reali."
+        }
+      }
+    },
+    "error": {
+      "name_invalid": "Inserisci un nome valido.",
+      "name_exists": "Esiste già una zona con questo nome.",
+      "no_sensors": "Seleziona almeno un sensore di temperatura.",
+      "no_weight": "Almeno un sensore deve avere un peso maggiore di zero."
+    }
+  },
+  "entity": {
+    "climate": {
+      "zone": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "comfort": "Comfort",
+              "assenza": "Assenza",
+              "notte": "Notte",
+              "ferie": "Ferie",
+              "antigelo": "Antigelo"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "control_temperature": {
+        "name": "Temperatura di controllo"
+      },
+      "humidity": {
+        "name": "Umidità media"
+      },
+      "target_temperature": {
+        "name": "Temperatura target"
+      },
+      "reason": {
+        "name": "Motivo",
+        "state": {
+          "schedule": "Fascia oraria",
+          "no_schedule": "Nessuna fascia",
+          "absence": "Assenza",
+          "manual": "Manuale",
+          "holiday": "Ferie",
+          "window": "Finestra aperta",
+          "preheat": "Preriscaldo",
+          "condensation": "Rischio condensa",
+          "fallback": "Modalità di emergenza",
+          "off": "Spento",
+          "frost": "Antigelo"
+        }
+      },
+      "outdoor_temperature": {
+        "name": "Temperatura esterna"
+      },
+      "outdoor_source": {
+        "name": "Sorgente temperatura esterna",
+        "state": {
+          "primary": "Sensore principale",
+          "fallback": "Sensore alternativo",
+          "weather": "Entità meteo",
+          "last_valid": "Ultimo valore valido",
+          "none": "Non disponibile"
+        }
+      },
+      "next_change": {
+        "name": "Prossimo cambio"
+      },
+      "decision": {
+        "name": "Decisione",
+        "state": {
+          "heating": "Riscaldamento",
+          "preheat": "Preriscaldo",
+          "idle": "In attesa",
+          "window": "Finestra aperta",
+          "frost": "Antigelo",
+          "off": "Spento",
+          "fallback": "Modalità di emergenza",
+          "min_time": "Tempo minimo",
+          "manual_relay": "Relè manuale"
+        }
+      }
+    },
+    "binary_sensor": {
+      "window_suspended": {
+        "name": "Sospeso per finestra aperta"
+      },
+      "presence": {
+        "name": "Presenza in casa"
+      },
+      "heat_request": {
+        "name": "Richiesta di calore"
+      }
+    },
+    "number": {
+      "preset_comfort": {
+        "name": "Temperatura comfort"
+      },
+      "preset_assenza": {
+        "name": "Temperatura assenza"
+      },
+      "preset_notte": {
+        "name": "Temperatura notte"
+      },
+      "preset_ferie": {
+        "name": "Temperatura ferie"
+      },
+      "preset_antigelo": {
+        "name": "Temperatura antigelo"
+      }
+    },
+    "select": {
+      "presence_mode": {
+        "name": "Presenza",
+        "state": {
+          "auto": "Automatica",
+          "force_present": "Forza presente",
+          "force_absent": "Forza assente"
+        }
+      }
+    },
+    "switch": {
+      "simulation": {
+        "name": "Solo simulazione"
+      },
+      "preheat": {
+        "name": "Preriscaldo"
+      }
+    }
+  },
+  "services": {
+    "boost": {
+      "name": "Boost",
+      "description": "Forza comfort (o un preset o una temperatura) per un tempo limitato.",
+      "fields": {
+        "duration": {
+          "name": "Durata (ore)",
+          "description": "Se omessa si usa la durata predefinita del boost."
+        },
+        "until_next_change": {
+          "name": "Fino al prossimo cambio",
+          "description": "Termina al prossimo cambio di fascia (entro la durata massima)."
+        },
+        "temperature": {
+          "name": "Temperatura",
+          "description": "Temperatura da raggiungere. Alternativa al preset."
+        },
+        "preset": {
+          "name": "Preset",
+          "description": "Preset da forzare. Se non indichi né temperatura né preset si usa comfort."
+        }
+      }
+    },
+    "cancel_override": {
+      "name": "Annulla override",
+      "description": "Annulla boost o regolazione manuale e torna allo schedule."
+    },
+    "set_schedule": {
+      "name": "Imposta schedule",
+      "description": "Sostituisce lo schedule settimanale della zona.",
+      "fields": {
+        "schedule": {
+          "name": "Schedule",
+          "description": "Giorni mon..sun, ciascuno con una lista di fasce {start, end, preset}."
+        }
+      }
+    }
+  },
+  "selector": {
+    "preset": {
+      "options": {
+        "comfort": "Comfort",
+        "assenza": "Assenza",
+        "notte": "Notte",
+        "ferie": "Ferie",
+        "antigelo": "Antigelo"
+      }
+    }
+  }
+}

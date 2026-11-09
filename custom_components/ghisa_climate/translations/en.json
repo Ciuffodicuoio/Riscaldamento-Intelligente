@@ -1,0 +1,315 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Smart Heating",
+        "description": "General settings. Zones (day, night...) are added right after, from **Configure**.",
+        "data": {
+          "presence_entities": "Presence sources",
+          "absence_delay": "Absence delay (minutes)",
+          "outdoor_entity": "Outdoor temperature sensor",
+          "outdoor_fallback_entity": "Alternative outdoor sensor",
+          "weather_entity": "Weather entity",
+          "sensor_validity": "Sensor data validity (minutes)",
+          "max_override": "Maximum override duration (hours)",
+          "boost_duration": "Default boost duration (hours)"
+        },
+        "data_description": {
+          "presence_entities": "People or presence sensors. If you select none, someone is always assumed to be home.",
+          "absence_delay": "How long everyone must be away before the temperature is lowered.",
+          "outdoor_entity": "Main outdoor sensor (ideally your own, shielded from the sun).",
+          "outdoor_fallback_entity": "Used when the main one is unavailable (for example the weather station).",
+          "weather_entity": "Last resort for the outdoor temperature.",
+          "sensor_validity": "A sensor without updates for longer than this is considered invalid.",
+          "max_override": "A manual change or a boost never lasts longer than this.",
+          "boost_duration": "Used when a boost does not specify a duration."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Smart Heating is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Smart Heating",
+        "description": "Configured zones: {zones}.\nChanges are applied only with **Save and exit**.",
+        "menu_options": {
+          "general": "General settings",
+          "zone_add": "Add a zone",
+          "zone_edit": "Edit a zone",
+          "zone_remove": "Remove a zone",
+          "save": "Save and exit",
+          "advanced": "Advanced control parameters"
+        }
+      },
+      "general": {
+        "title": "General settings",
+        "data": {
+          "presence_entities": "Presence sources",
+          "absence_delay": "Absence delay (minutes)",
+          "outdoor_entity": "Outdoor temperature sensor",
+          "outdoor_fallback_entity": "Alternative outdoor sensor",
+          "weather_entity": "Weather entity",
+          "sensor_validity": "Sensor data validity (minutes)",
+          "max_override": "Maximum override duration (hours)",
+          "boost_duration": "Default boost duration (hours)"
+        },
+        "data_description": {
+          "presence_entities": "People or presence sensors. If you select none, someone is always assumed to be home.",
+          "absence_delay": "How long everyone must be away before the temperature is lowered.",
+          "outdoor_entity": "Main outdoor sensor (ideally your own, shielded from the sun).",
+          "outdoor_fallback_entity": "Used when the main one is unavailable (for example the weather station).",
+          "weather_entity": "Last resort for the outdoor temperature.",
+          "sensor_validity": "A sensor without updates for longer than this is considered invalid.",
+          "max_override": "A manual change or a boost never lasts longer than this.",
+          "boost_duration": "Used when a boost does not specify a duration."
+        }
+      },
+      "zone_edit": {
+        "title": "Edit a zone",
+        "data": {
+          "zone": "Zone"
+        }
+      },
+      "zone_basic": {
+        "title": "Zone: main settings",
+        "data": {
+          "name": "Zone name",
+          "switch": "Zone valve relay",
+          "temp_sensors": "Temperature sensors",
+          "ignore_presence": "Ignore presence (the zone follows only the schedule)"
+        },
+        "data_description": {
+          "name": "For example Day or Night. The name determines the entity IDs.",
+          "switch": "The Shelly that opens the zone valve.",
+          "temp_sensors": "One or more sensors: the control temperature is their weighted average.",
+          "ignore_presence": "Recommended for the night zone."
+        }
+      },
+      "zone_weights": {
+        "title": "Zone: sensor weights",
+        "description": "The higher the weight, the more the sensor counts in the average. A weight of 0 excludes the sensor."
+      },
+      "zone_extra": {
+        "title": "Zone: humidity and windows",
+        "data": {
+          "humidity_sensors": "Humidity sensors",
+          "windows": "Window or door sensors",
+          "window_open_delay": "Open delay (minutes)",
+          "window_close_delay": "Close delay (minutes)"
+        },
+        "data_description": {
+          "humidity_sensors": "Optional. Will be used for condensation protection.",
+          "windows": "Optional. With a window open beyond the delay, the zone stops requesting heat.",
+          "window_open_delay": "How long a window must stay open before heating is suspended.",
+          "window_close_delay": "How long it must stay closed before heating resumes."
+        }
+      },
+      "zone_remove": {
+        "title": "Remove a zone",
+        "data": {
+          "zone": "Zone"
+        }
+      },
+      "zone_remove_confirm": {
+        "title": "Confirm removal",
+        "description": "You are about to remove the zone **{zone}** with all its entities. The change takes effect with **Save and exit**."
+      },
+      "advanced": {
+        "title": "Advanced parameters",
+        "description": "Sensible defaults for cast iron: change only if you know why.",
+        "data": {
+          "on_below": "Turn on below target (K)",
+          "off_above": "Turn off above target (K)",
+          "min_on": "Minimum on time (minutes)",
+          "min_off": "Minimum off time (minutes)",
+          "preheat_min_per_k": "Preheat: minutes per kelvin",
+          "preheat_max": "Preheat: maximum lead (minutes)",
+          "heartbeat": "Periodic command resend (minutes, 0 = never)",
+          "history_days": "Days of history kept"
+        },
+        "data_description": {
+          "heartbeat": "Resends the desired state to the relay: must be shorter than the Shelly auto-off timer, if you use one.",
+          "preheat_min_per_k": "Initial value: it will later be learned from real data."
+        }
+      }
+    },
+    "error": {
+      "name_invalid": "Enter a valid name.",
+      "name_exists": "A zone with this name already exists.",
+      "no_sensors": "Select at least one temperature sensor.",
+      "no_weight": "At least one sensor must have a weight greater than zero."
+    }
+  },
+  "entity": {
+    "climate": {
+      "zone": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "comfort": "Comfort",
+              "assenza": "Away",
+              "notte": "Night",
+              "ferie": "Holiday",
+              "antigelo": "Frost protection"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "control_temperature": {
+        "name": "Control temperature"
+      },
+      "humidity": {
+        "name": "Average humidity"
+      },
+      "target_temperature": {
+        "name": "Target temperature"
+      },
+      "reason": {
+        "name": "Reason",
+        "state": {
+          "schedule": "Schedule",
+          "no_schedule": "No schedule slot",
+          "absence": "Away",
+          "manual": "Manual",
+          "holiday": "Holiday",
+          "window": "Window open",
+          "preheat": "Preheating",
+          "condensation": "Condensation risk",
+          "fallback": "Fallback mode",
+          "off": "Off",
+          "frost": "Frost protection"
+        }
+      },
+      "outdoor_temperature": {
+        "name": "Outdoor temperature"
+      },
+      "outdoor_source": {
+        "name": "Outdoor temperature source",
+        "state": {
+          "primary": "Main sensor",
+          "fallback": "Alternative sensor",
+          "weather": "Weather entity",
+          "last_valid": "Last valid value",
+          "none": "Unavailable"
+        }
+      },
+      "next_change": {
+        "name": "Next change"
+      },
+      "decision": {
+        "name": "Decision",
+        "state": {
+          "heating": "Heating",
+          "preheat": "Preheat",
+          "idle": "Idle",
+          "window": "Window open",
+          "frost": "Frost protection",
+          "off": "Off",
+          "fallback": "Fallback mode",
+          "min_time": "Minimum time",
+          "manual_relay": "Manual relay"
+        }
+      }
+    },
+    "binary_sensor": {
+      "window_suspended": {
+        "name": "Suspended by open window"
+      },
+      "presence": {
+        "name": "Presence at home"
+      },
+      "heat_request": {
+        "name": "Heat request"
+      }
+    },
+    "number": {
+      "preset_comfort": {
+        "name": "Comfort temperature"
+      },
+      "preset_assenza": {
+        "name": "Away temperature"
+      },
+      "preset_notte": {
+        "name": "Night temperature"
+      },
+      "preset_ferie": {
+        "name": "Holiday temperature"
+      },
+      "preset_antigelo": {
+        "name": "Frost protection temperature"
+      }
+    },
+    "select": {
+      "presence_mode": {
+        "name": "Presence",
+        "state": {
+          "auto": "Automatic",
+          "force_present": "Force present",
+          "force_absent": "Force away"
+        }
+      }
+    },
+    "switch": {
+      "simulation": {
+        "name": "Simulation only"
+      },
+      "preheat": {
+        "name": "Preheat"
+      }
+    }
+  },
+  "services": {
+    "boost": {
+      "name": "Boost",
+      "description": "Force comfort (or a preset or a temperature) for a limited time.",
+      "fields": {
+        "duration": {
+          "name": "Duration (hours)",
+          "description": "If omitted, the default boost duration is used."
+        },
+        "until_next_change": {
+          "name": "Until next change",
+          "description": "Ends at the next schedule change (within the maximum duration)."
+        },
+        "temperature": {
+          "name": "Temperature",
+          "description": "Temperature to reach. Alternative to the preset."
+        },
+        "preset": {
+          "name": "Preset",
+          "description": "Preset to force. With neither temperature nor preset, comfort is used."
+        }
+      }
+    },
+    "cancel_override": {
+      "name": "Cancel override",
+      "description": "Cancel boost or manual change and go back to the schedule."
+    },
+    "set_schedule": {
+      "name": "Set schedule",
+      "description": "Replaces the zone's weekly schedule.",
+      "fields": {
+        "schedule": {
+          "name": "Schedule",
+          "description": "Days mon..sun, each with a list of slots {start, end, preset}."
+        }
+      }
+    }
+  },
+  "selector": {
+    "preset": {
+      "options": {
+        "comfort": "Comfort",
+        "assenza": "Away",
+        "notte": "Night",
+        "ferie": "Holiday",
+        "antigelo": "Frost protection"
+      }
+    }
+  }
+}

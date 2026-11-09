@@ -1,0 +1,16 @@
+{
+  "codeowners": [
+    "@Ciuffodicuoio"
+  ],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/Ciuffodicuoio/Riscaldamento-Intelligente",
+  "domain": "ghisa_climate",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Ciuffodicuoio/Riscaldamento-Intelligente/issues",
+  "name": "Riscaldamento Intelligente",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.3.0"
+}

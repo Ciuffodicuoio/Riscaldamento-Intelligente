@@ -1,0 +1,62 @@
+boost:
+  name: Boost
+  description: Forza comfort (o un preset o una temperatura) per un tempo limitato.
+  target:
+    entity:
+      integration: ghisa_climate
+      domain: climate
+  fields:
+    duration:
+      required: false
+      selector:
+        number:
+          min: 0.25
+          max: 24
+          step: 0.25
+          unit_of_measurement: h
+    until_next_change:
+      required: false
+      default: false
+      selector:
+        boolean:
+    temperature:
+      required: false
+      selector:
+        number:
+          min: 5
+          max: 30
+          step: 0.5
+          unit_of_measurement: "°C"
+    preset:
+      required: false
+      selector:
+        select:
+          options:
+            - comfort
+            - assenza
+            - notte
+            - ferie
+            - antigelo
+          translation_key: preset
+
+cancel_override:
+  name: Annulla override
+  description: Annulla boost o regolazione manuale e torna allo schedule.
+  target:
+    entity:
+      integration: ghisa_climate
+      domain: climate
+
+set_schedule:
+  name: Imposta schedule
+  description: Sostituisce lo schedule settimanale della zona.
+  target:
+    entity:
+      integration: ghisa_climate
+      domain: climate
+  fields:
+    schedule:
+      required: true
+      example: '{"mon": [{"start": "06:30", "end": "08:30", "preset": "comfort"}]}'
+      selector:
+        object:
