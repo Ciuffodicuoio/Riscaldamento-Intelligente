@@ -1,0 +1,340 @@
+"""Test di integrazione dello Step 6a: controller, simulazione, relè, registro, storico."""
+
+from datetime import timedelta
+
+import pytest
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
+
+from pytest_homeassistant_custom_component.common import async_mock_service
+
+from custom_components.ghisa_climate.const import DOMAIN
+
+from tests.test_integration import T_UNIT, _setup_full
+
+GIORNO = "climate.riscaldamento_giorno"
+SIM = "switch.riscaldamento_simulazione"
+RICHIESTA = "binary_sensor.riscaldamento_giorno_richiesta_calore"
+DECISIONE = "sensor.riscaldamento_giorno_decisione"
+PRERISCALDO = "switch.riscaldamento_giorno_preriscaldo"
+RELAY = "switch.zona_giorno"
+
+START = "2026-11-04 09:00:00+00:00"  # mercoledì 10:00 a Roma
+
+
+@pytest.fixture
+async def setup(hass: HomeAssistant, freezer):
+    freezer.move_to(START)
+    await hass.config.async_set_time_zone("Europe/Rome")
+    entry = await _setup_full(hass)
+    return entry.runtime_data
+
+
+def temp(hass, value, entity="sensor.soggiorno_t"):
+    hass.states.async_set(entity, str(value), T_UNIT, force_update=True)
+
+
+def touch_sensors(hass):
+    """Rinfresca tutti i sensori (il tempo congelato avanza: non devono risultare scaduti)."""
+    for entity in ("sensor.soggiorno_t", "sensor.camera1_t", "sensor.camera2_t", "sensor.esterno"):
+        state = hass.states.get(entity)
+        hass.states.async_set(entity, state.state, dict(state.attributes), force_update=True)
+
+
+async def tick(hass, coordinator, freezer=None, minutes=0):
+    if freezer is not None and minutes:
+        freezer.tick(timedelta(minutes=minutes))
+    touch_sensors(hass)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+
+async def set_sim(hass, value):
+    await hass.services.async_call("switch", "turn_on" if value else "turn_off", {"entity_id": SIM}, blocking=True)
+    await hass.async_block_till_done()
+
+
+# --------------------------------------------------------------- simulazione
+async def test_simulation_is_default_and_never_commands_relay(hass, setup):
+    turn_on = async_mock_service(hass, "homeassistant", "turn_on")
+    turn_off = async_mock_service(hass, "homeassistant", "turn_off")
+    assert hass.states.get(SIM).state == "on"
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    assert hass.states.get(RICHIESTA).state == "on"
+    assert hass.states.get(DECISIONE).state == "heating"
+    assert hass.states.get(RICHIESTA).attributes["simulation"] is True
+    assert turn_on == [] and turn_off == []
+
+
+async def test_idle_when_warm_enough(hass, setup):
+    await tick(hass, setup)  # 20 °C con target 19
+    assert hass.states.get(RICHIESTA).state == "off"
+    assert hass.states.get(DECISIONE).state == "idle"
+
+
+# ------------------------------------------------------------- modo reale
+async def test_real_mode_commands_relay_and_respects_min_on_time(hass, setup, freezer):
+    turn_on = async_mock_service(hass, "homeassistant", "turn_on")
+    turn_off = async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    await tick(hass, setup)
+    # al primo ciclo in modalità reale il sistema prende il controllo: relè spenti esplicitamente
+    assert {c.data["entity_id"] for c in turn_off} == {"switch.zona_giorno", "switch.zona_notte"}
+    turn_on.clear(); turn_off.clear()
+
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    assert [c.data["entity_id"] for c in turn_on] == [RELAY]
+    hass.states.async_set(RELAY, "on")
+
+    temp(hass, 19.5)  # target 19: sopra target+0.1 ma sotto il bypass (+1 K), acceso da poco
+    await tick(hass, setup, freezer, 2)
+    assert hass.states.get(DECISIONE).state == "min_time"
+    assert turn_off == []
+
+    await tick(hass, setup, freezer, 10)
+    assert [c.data["entity_id"] for c in turn_off] == [RELAY]
+
+
+async def test_frost_forces_heat_even_if_zone_off(hass, setup):
+    turn_on = async_mock_service(hass, "homeassistant", "turn_on")
+    async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    await hass.services.async_call("climate", "set_hvac_mode", {"entity_id": GIORNO, "hvac_mode": "off"}, blocking=True)
+    temp(hass, 6.0)
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "frost"
+    assert RELAY in [c.data["entity_id"] for c in turn_on]
+
+
+async def test_heartbeat_resends_command(hass, setup, freezer):
+    turn_on = async_mock_service(hass, "homeassistant", "turn_on")
+    async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    hass.states.async_set(RELAY, "on")
+    n = len([c for c in turn_on if c.data["entity_id"] == RELAY])
+    await tick(hass, setup, freezer, 5)
+    assert len([c for c in turn_on if c.data["entity_id"] == RELAY]) == n  # non ancora
+    await tick(hass, setup, freezer, 11)  # >= 15 minuti dall'ultimo comando
+    assert len([c for c in turn_on if c.data["entity_id"] == RELAY]) == n + 1
+
+
+async def test_failed_command_is_retried(hass, setup, freezer):
+    calls = []
+
+    async def failing(call):
+        calls.append(call)
+        raise HomeAssistantError("shelly offline")
+
+    hass.services.async_register("homeassistant", "turn_on", failing)
+    async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    first = len(calls)
+    assert first >= 1
+    await tick(hass, setup, freezer, 1)
+    assert len(calls) > first  # ritenta al ciclo successivo, senza eccezioni
+
+
+async def test_entering_simulation_turns_off_relays_we_turned_on(hass, setup):
+    async_mock_service(hass, "homeassistant", "turn_on")
+    turn_off = async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    turn_off.clear()
+    await set_sim(hass, True)
+    assert [c.data["entity_id"] for c in turn_off] == [RELAY]
+
+
+# ---------------------------------------------------------- relè a mano
+async def test_external_relay_change_hands_off_until_expiry(hass, setup, freezer):
+    turn_on = async_mock_service(hass, "homeassistant", "turn_on")
+    turn_off = async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    hass.states.async_set(RELAY, "on")  # eco del nostro comando
+    await hass.async_block_till_done()
+    turn_on.clear(); turn_off.clear()
+
+    freezer.tick(timedelta(minutes=1))
+    hass.states.async_set(RELAY, "off")  # qualcuno preme il pulsante
+    await hass.async_block_till_done()
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "manual_relay"
+    assert turn_on == []  # mano libera: non lo riaccendiamo
+
+    await tick(hass, setup, freezer, 30)
+    assert hass.states.get(DECISIONE).state == "manual_relay"
+    assert turn_on == []
+
+    await tick(hass, setup, freezer, 70)  # oltre max_override (8 h)? no: serve oltre la scadenza
+    # la scadenza è la durata massima (8 h) perché non c'è fascia: avanziamo oltre
+    freezer.tick(timedelta(hours=8))
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state != "manual_relay"
+
+
+async def test_external_change_ignored_inside_grace_after_our_command(hass, setup, freezer):
+    async_mock_service(hass, "homeassistant", "turn_on")
+    async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    temp(hass, 17.0)
+    await tick(hass, setup)  # comandiamo "on"
+    hass.states.async_set(RELAY, "on")  # eco del comando
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=5))
+    hass.states.async_set(RELAY, "off")  # cambio inatteso ma entro 20 s: non è un pulsante
+    await hass.async_block_till_done()
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "heating"
+
+
+async def test_frost_overrides_manual_relay_hold(hass, setup, freezer):
+    turn_on = async_mock_service(hass, "homeassistant", "turn_on")
+    async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    hass.states.async_set(RELAY, "on")
+    freezer.tick(timedelta(minutes=1))
+    hass.states.async_set(RELAY, "off")
+    await hass.async_block_till_done()
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "manual_relay"
+    turn_on.clear()
+    temp(hass, 6.0)
+    await tick(hass, setup, freezer, 1)
+    assert hass.states.get(DECISIONE).state == "frost"
+    assert RELAY in [c.data["entity_id"] for c in turn_on]
+
+
+# ------------------------------------------------------------- preriscaldo
+async def _comfort_evening(hass):
+    await hass.services.async_call(
+        DOMAIN, "set_schedule", {"entity_id": GIORNO, "schedule": {"wed": [{"start": "17:30", "end": "23:00", "preset": "comfort"}]}},
+        blocking=True,
+    )
+
+
+async def test_preheat_starts_before_the_slot_and_can_be_disabled(hass, setup, freezer):
+    await _comfort_evening(hass)
+    temp(hass, 19.0)
+    freezer.move_to("2026-11-04 15:00:00+00:00")  # 16:00 locali: 90 min prima, serve un anticipo di 80
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "idle"
+
+    freezer.move_to("2026-11-04 15:20:00+00:00")  # 70 min prima
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "preheat"
+    state = hass.states.get(GIORNO)
+    assert state.attributes["reason"] == "preheat"
+    assert state.attributes["target_effective"] == 21.0
+
+    await hass.services.async_call("switch", "turn_off", {"entity_id": PRERISCALDO}, blocking=True)
+    await tick(hass, setup)
+    # già acceso: l'isteresi lo mantiene finché non supera 19,1 °C
+    assert hass.states.get(DECISIONE).state == "heating"
+    assert hass.states.get(PRERISCALDO).state == "off"
+    temp(hass, 19.5)
+    await tick(hass, setup, freezer, 11)  # superato anche il tempo minimo di accensione
+    assert hass.states.get(DECISIONE).state == "idle"
+
+
+async def test_no_preheat_to_comfort_when_absent(hass, setup, freezer):
+    await _comfort_evening(hass)
+    setup.store.set_presence_mode("force_absent")
+    temp(hass, 19.0)
+    freezer.move_to("2026-11-04 16:00:00+00:00")
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "idle"
+
+
+# ------------------------------------------------------- registro e storico
+async def test_decision_log_records_changes_not_min_time(hass, setup, freezer, hass_ws_client):
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    temp(hass, 22.0)
+    await tick(hass, setup, freezer, 1)  # +3 K: bypass overshoot -> idle
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/log", "zone_id": "giorno"})
+    events = (await client.receive_json())["result"]["events"]
+    assert [(e["heat"], e["reason"]) for e in events[:2]] == [(False, "idle"), (True, "heating")]
+    assert all(e["sim"] is True for e in events)
+    assert events[1]["temp"] == 17.0
+
+
+async def test_min_time_is_not_logged(hass, setup, freezer, hass_ws_client):
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    temp(hass, 19.5)  # sopra target+0.1, sotto il bypass: il tempo minimo trattiene
+    await tick(hass, setup, freezer, 1)
+    assert hass.states.get(DECISIONE).state == "min_time"
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/log", "zone_id": "giorno"})
+    events = (await client.receive_json())["result"]["events"]
+    assert [e["reason"] for e in events] == ["heating", "idle"]  # nessun "min_time"
+
+
+async def test_log_is_bounded(hass, setup):
+    for i in range(300):
+        setup.store.log_event({"i": i})
+    assert len(setup.store.log()) == 200
+    assert setup.store.log()[-1]["i"] == 299
+
+
+async def test_history_collects_rows_and_survives_flush(hass, setup, freezer):
+    for _ in range(14):
+        await tick(hass, setup, freezer, 1)
+    rows = setup.history.zones["giorno"]
+    assert len(rows) >= 2
+    ts, t, out, relay, req, target, flags = rows[-1]
+    assert t == 20.0 and out == 8.0 and target == 19.0
+    assert flags & 4  # simulazione
+    await setup.history.async_flush()
+
+
+async def test_simulation_flag_persists_and_corrupt_log_tolerated(hass, setup):
+    await set_sim(hass, False)
+    assert setup.store.simulation is False
+    setup.store.data["log"] = "rotto"
+    await setup.store._store.async_save(setup.store.data)
+    from custom_components.ghisa_climate.storage import GhisaStore
+    fresh = GhisaStore(hass, setup.config_entry.entry_id)
+    await fresh.async_load()
+    assert fresh.simulation is False
+    assert fresh.log() == []
+
+
+# ------------------------------------------------------------- opzioni
+async def test_advanced_options_saved_and_kept_when_general_edited(hass, setup):
+    entry = setup.config_entry
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "advanced"})
+    assert result["step_id"] == "advanced"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"on_below": 0.5, "off_above": 0.2, "min_on": 15, "min_off": 12, "preheat_min_per_k": 30,
+         "preheat_max": 200, "heartbeat": 10, "history_days": 20},
+    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "general"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"absence_delay": 45})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "save"})
+    await hass.async_block_till_done()
+    general = entry.options["general"]
+    assert general["on_below"] == 0.5 and general["heartbeat"] == 10 and general["absence_delay"] == 45
+    assert entry.runtime_data.control_params.min_on_min == 15
+
+
+async def test_reload_does_not_duplicate_log_event(hass, setup):
+    before = len(setup.store.log())
+    await hass.config_entries.async_reload(setup.config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(hass.config_entries.async_entries(DOMAIN)[0].runtime_data.store.log()) == before
