@@ -6,6 +6,11 @@ DOMAIN = "ghisa_climate"
 NAME = "Riscaldamento Intelligente"
 STORAGE_VERSION = 1
 
+# Card servita dall'integrazione (nessuna risorsa da aggiungere a mano)
+FRONTEND_URL_PATH = "/ghisa_climate_static"
+FRONTEND_CARD_FILE = "ghisa-climate-card.js"
+CARD_VERSION = "0.3.2"
+
 # --- Struttura delle options della config entry -------------------------------
 CONF_GENERAL = "general"
 CONF_ZONES = "zones"

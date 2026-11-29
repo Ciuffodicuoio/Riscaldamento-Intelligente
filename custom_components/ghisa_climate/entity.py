@@ -48,7 +48,6 @@ class GhisaEntity(CoordinatorEntity[GhisaCoordinator]):
                 name=f"Riscaldamento {zone.name}",
                 manufacturer=NAME,
                 model="Zona",
-                via_device=(DOMAIN, entry_id),
             )
 
     @property

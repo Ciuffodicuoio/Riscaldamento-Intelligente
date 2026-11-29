@@ -338,3 +338,22 @@ async def test_reload_does_not_duplicate_log_event(hass, setup):
     await hass.config_entries.async_reload(setup.config_entry.entry_id)
     await hass.async_block_till_done()
     assert len(hass.config_entries.async_entries(DOMAIN)[0].runtime_data.store.log()) == before
+
+
+async def test_zone_devices_are_linked_to_system_device_without_deprecated_param(hass, setup, caplog):
+    from homeassistant.helpers import device_registry as dr
+
+    registry = dr.async_get(hass)
+    entry = setup.config_entry
+    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    system = next(d for d in devices if (DOMAIN, entry.entry_id) in d.identifiers)
+    zones = [d for d in devices if d.id != system.id]
+    assert len(zones) == 2
+    assert all(z.via_device_id == system.id for z in zones)
+    assert "via_device" not in caplog.text  # nessun avviso di deprecazione
+
+    # dopo una ricarica il collegamento resta
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    zones = [d for d in dr.async_entries_for_config_entry(registry, entry.entry_id) if d.id != system.id]
+    assert all(z.via_device_id == system.id for z in zones)

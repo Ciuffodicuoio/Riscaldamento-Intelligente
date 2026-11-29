@@ -3,7 +3,7 @@
 Integrazione per Home Assistant: termostato per zone con schedule settimanale, ferie, boost e
 algoritmo predittivo pensato per impianti a termosifoni in ghisa (alta inerzia termica).
 
-> **Stato: v0.3.0, fase di prova.** Aggiunge il controller (isteresi per la ghisa, tempi minimi,
+> **Stato: v0.3.2, fase di prova.** Aggiunge il controller (isteresi per la ghisa, tempi minimi,
 > preriscaldo, antigelo, ripiego senza sensori). **Parte in modalità "Solo simulazione"**: decide e
 > registra, ma non aziona i relè finché non spegni l'interruttore `switch.riscaldamento_simulazione`.
 > L'apprendimento del modello termico e la modalità predittiva arrivano con la v0.4.
@@ -28,6 +28,20 @@ Copia la cartella `custom_components/ghisa_climate` in `/config/custom_component
 override a tempo (boost o regolazione manuale) > ferie > fascia di schedule (ridotta ad "assenza"
 se nessuno è in casa, salvo zone che ignorano la presenza) > preset di default.
 L'antigelo è sempre il minimo. HEAT mantiene un preset; OFF lascia solo l'antigelo.
+
+## La card
+Si carica da sola (l'integrazione la serve e la registra nel frontend): dopo il riavvio aggiorna il
+browser con un ricaricamento forzato, poi **Aggiungi card → Riscaldamento Intelligente**. In YAML:
+
+```yaml
+type: custom:ghisa-climate-card
+entity: climate.riscaldamento_giorno   # una card per zona
+```
+Opzioni (anche dall'editor visuale): `name`, `show_humidity`, `show_window`, `show_outdoor`,
+`show_presence`, `show_simulation`. Dall'icona calendario si apre la finestra con **fasce
+settimanali**, **ferie** e **registro delle decisioni**; salvare richiede un utente amministratore.
+Se la card non compare, aggiungi a mano la risorsa Lovelace (tipo *Modulo JavaScript*):
+`/ghisa_climate_static/ghisa-climate-card.js`.
 
 ## Controllo e sicurezza
 - **Simulazione** (predefinita): il controller calcola `richiesta_calore` e `decisione` per ogni zona e
