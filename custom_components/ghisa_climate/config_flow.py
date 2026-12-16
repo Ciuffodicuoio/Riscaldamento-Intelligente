@@ -22,6 +22,9 @@ from .const import (
     CONF_BOOST_DURATION,
     CONF_GENERAL,
     CONF_HEARTBEAT,
+    CONF_COMP_K,
+    CONF_COMP_MAX,
+    CONF_COMP_REF,
     CONF_SENSOR_HOLD,
     CONF_HISTORY_DAYS,
     CONF_HUMIDITY_SENSORS,
@@ -49,6 +52,9 @@ from .const import (
     DEFAULT_ABSENCE_DELAY,
     DEFAULT_BOOST_DURATION,
     DEFAULT_HEARTBEAT,
+    DEFAULT_COMP_K,
+    DEFAULT_COMP_MAX,
+    DEFAULT_COMP_REF,
     DEFAULT_SENSOR_HOLD,
     DEFAULT_HISTORY_DAYS,
     DEFAULT_MAX_OVERRIDE,
@@ -136,6 +142,9 @@ ADVANCED_DEFAULTS: dict[str, float] = {
     CONF_HEARTBEAT: DEFAULT_HEARTBEAT,
     CONF_HISTORY_DAYS: DEFAULT_HISTORY_DAYS,
     CONF_SENSOR_HOLD: DEFAULT_SENSOR_HOLD,
+    CONF_COMP_K: DEFAULT_COMP_K,
+    CONF_COMP_REF: DEFAULT_COMP_REF,
+    CONF_COMP_MAX: DEFAULT_COMP_MAX,
 }
 
 
@@ -143,15 +152,18 @@ def advanced_schema() -> vol.Schema:
     d = ADVANCED_DEFAULTS
     return vol.Schema(
         {
-            vol.Optional(CONF_ON_BELOW, default=d[CONF_ON_BELOW]): _number(0, 2, 0.1, "K"),
-            vol.Optional(CONF_OFF_ABOVE, default=d[CONF_OFF_ABOVE]): _number(0, 2, 0.1, "K"),
+            vol.Optional(CONF_ON_BELOW, default=d[CONF_ON_BELOW]): _number(0, 2, 0.1, "°C"),
+            vol.Optional(CONF_OFF_ABOVE, default=d[CONF_OFF_ABOVE]): _number(0, 2, 0.1, "°C"),
             vol.Optional(CONF_MIN_ON, default=d[CONF_MIN_ON]): _number(0, 60, 1, "min"),
             vol.Optional(CONF_MIN_OFF, default=d[CONF_MIN_OFF]): _number(0, 60, 1, "min"),
-            vol.Optional(CONF_PREHEAT_PER_K, default=d[CONF_PREHEAT_PER_K]): _number(5, 120, 5, "min/K"),
+            vol.Optional(CONF_PREHEAT_PER_K, default=d[CONF_PREHEAT_PER_K]): _number(5, 120, 5, "min/°C"),
             vol.Optional(CONF_PREHEAT_MAX, default=d[CONF_PREHEAT_MAX]): _number(30, 480, 10, "min"),
             vol.Optional(CONF_HEARTBEAT, default=d[CONF_HEARTBEAT]): _number(0, 120, 1, "min"),
             vol.Optional(CONF_HISTORY_DAYS, default=d[CONF_HISTORY_DAYS]): _number(7, 90, 1, "giorni"),
             vol.Optional(CONF_SENSOR_HOLD, default=d[CONF_SENSOR_HOLD]): _number(0, 60, 1, "min"),
+            vol.Optional(CONF_COMP_K, default=d[CONF_COMP_K]): _number(0, 0.5, 0.05, "°C/°C"),
+            vol.Optional(CONF_COMP_REF, default=d[CONF_COMP_REF]): _number(0, 25, 0.5, "°C"),
+            vol.Optional(CONF_COMP_MAX, default=d[CONF_COMP_MAX]): _number(0, 5, 0.5, "°C"),
         }
     )
 

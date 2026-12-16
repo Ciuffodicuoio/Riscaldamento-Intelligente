@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .const import (
+    MODEL_REFRESH_MIN,
     CONF_GENERAL,
     CONF_ZONES,
     DECISION_FROST,
@@ -50,8 +51,9 @@ from .const import (
     TARGET_MIN,
     UPDATE_INTERVAL_SECONDS,
 )
-from .controller import ControlInput, ControlParams, decide
+from .controller import ControlInput, ControlParams, compensation, decide
 from .history import FLAG_PRESENT, FLAG_SIMULATION, FLAG_WINDOW, Bucketizer
+from .learning import estimate_gain
 from .logic import (
     MODE_AUTO,
     MODE_OFF,
@@ -128,6 +130,8 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         self._last_outdoor: tuple[float, datetime] | None = None
         self._runtime: dict[str, ZoneRuntime] = {}
         self._buckets: dict[str, Bucketizer] = {}
+        self._model: dict[str, dict[str, Any]] = {}  # modello appreso per zona (osservazione)
+        self._next_model_ts = 0.0
         self._zone_by_switch = {z.switch: z for z in self.zones}
 
     # ------------------------------------------------------------------ listeners
@@ -543,6 +547,20 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         presets = self.store.presets(zone.id)
         mode = self.store.hvac_mode(zone.id)
 
+        # Compensazione climatica: solo sui target "normali". Non tocca l'antigelo,
+        # le ferie né i target impostati a mano (override).
+        comp = 0.0
+        if (
+            snap.target is not None
+            and snap.override_until is None
+            and snap.holiday_preset is None
+            and snap.preset != PRESET_FROST
+            and mode != MODE_OFF
+        ):
+            g = self.general
+            comp = compensation(g.comp_k, g.comp_ref, g.comp_max, outdoor)
+        snap.compensation = comp
+
         # Target della prossima fascia (per il preriscaldo): solo in automatico,
         # senza override né ferie in corso, e con la regola della presenza.
         next_target = None
@@ -556,7 +574,7 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
             preset = snap.next_preset
             if preset == PRESET_COMFORT and present is False and not zone.ignore_presence:
                 preset = PRESET_ABSENCE
-            next_target = presets[preset]
+            next_target = presets[preset] + (comp if preset != PRESET_FROST else 0.0)
 
         previous = rt.requested
         if previous is None:
@@ -578,7 +596,7 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
             ControlInput(
                 now=now,
                 control_temp=control_temp,
-                target=snap.target if snap.target is not None else presets[PRESET_ABSENCE],
+                target=(snap.target + comp) if snap.target is not None else presets[PRESET_ABSENCE],
                 frost_temp=presets[PRESET_FROST],
                 hvac_mode=mode,
                 window_suspended=snap.window_suspended,
@@ -638,7 +656,8 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         )
         bucketizer = self._buckets.setdefault(zone.id, Bucketizer())
         rows = bucketizer.add(
-            now.timestamp(), snap.control_temp, outdoor, snap.relay_on, heat, snap.target, flags
+            now.timestamp(), snap.control_temp, outdoor, snap.relay_on, heat,
+            (snap.target + snap.compensation) if snap.target is not None else None, flags
         )
         self.history.append(zone.id, rows, now.timestamp(), self.general.history_days)
 
@@ -664,6 +683,19 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         self.store.set_preheat_enabled(zone_id, value)
         await self.async_refresh()
 
+    def _refresh_model(self, now: datetime) -> None:
+        """Ricalcola il modello appreso (solo osservazione) una volta all'ora."""
+        ts = now.timestamp()
+        if ts < self._next_model_ts:
+            return
+        self._next_model_ts = ts + MODEL_REFRESH_MIN * 60
+        for zone in self.zones:
+            est = estimate_gain(self.history.zones.get(zone.id, []), ts)
+            if est is None:
+                self._model.pop(zone.id, None)
+            else:
+                self._model[zone.id] = {**est.as_dict(), "computed_at": now.isoformat()}
+
     async def _async_update_data(self) -> GhisaData:
         now = dt_util.utcnow()
 
@@ -681,10 +713,12 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         )
         outdoor, outdoor_source = self._outdoor(now)
 
+        self._refresh_model(now)
         zones = {z.id: self._zone_snapshot(z, now, present) for z in self.zones}
         for zone in self.zones:
             snap = zones[zone.id]
             snap.preheat_enabled = self.store.preheat_enabled(zone.id)
+            snap.model = self._model.get(zone.id)
             await self._control_zone(zone, snap, now, present, outdoor)
 
         return GhisaData(

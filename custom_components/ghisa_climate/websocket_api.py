@@ -34,6 +34,7 @@ TYPE_SCHEDULE_SET = f"{DOMAIN}/schedule/set"
 TYPE_HOLIDAYS_GET = f"{DOMAIN}/holidays/get"
 TYPE_HOLIDAYS_SET = f"{DOMAIN}/holidays/set"
 TYPE_LOG = f"{DOMAIN}/log"
+TYPE_HISTORY = f"{DOMAIN}/history"
 
 
 @callback
@@ -45,6 +46,7 @@ def async_register_websocket_api(hass: HomeAssistant) -> None:
         ws_holidays_get,
         ws_holidays_set,
         ws_log,
+        ws_history,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -189,3 +191,33 @@ async def ws_log(
     if zone_id:
         events = [e for e in events if e.get("zone") == zone_id]
     connection.send_result(msg["id"], {"events": events[::-1][: msg["limit"]]})
+
+
+HISTORY_COLUMNS = [
+    "inizio_epoch_s",
+    "temperatura_c",
+    "esterna_c",
+    "frazione_rele_acceso",
+    "frazione_richiesta",
+    "target_c",
+    "flags",
+]
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): TYPE_HISTORY, vol.Optional("zone_id"): str}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_history(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Storico a intervalli di 5 minuti (esportazione per l'analisi). Solo amministratori."""
+    coordinator = _coordinator(hass, connection, msg)
+    if coordinator is None:
+        return
+    zones = coordinator.history.zones
+    zone_id = msg.get("zone_id")
+    if zone_id:
+        zones = {zone_id: zones.get(zone_id, [])}
+    connection.send_result(msg["id"], {"columns": HISTORY_COLUMNS, "zones": zones})

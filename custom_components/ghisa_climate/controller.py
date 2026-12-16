@@ -139,3 +139,13 @@ def decide(inp: ControlInput, params: ControlParams) -> Decision:
     if want:
         return Decision(True, DECISION_PREHEAT if preheating else DECISION_HEATING, setpoint)
     return Decision(False, DECISION_IDLE, setpoint)
+
+
+def compensation(k: float, ref: float, max_c: float, outdoor: float | None) -> float:
+    """Correzione climatica del target in °C: k × (riferimento − esterna), tra 0 e max.
+
+    Con k = 0 (predefinito) è spenta. Senza temperatura esterna non corregge.
+    """
+    if k <= 0 or outdoor is None:
+        return 0.0
+    return round(min(max(0.0, max_c), max(0.0, k * (ref - outdoor))), 2)

@@ -121,20 +121,24 @@
         "title": "Parametri avanzati",
         "description": "Valori predefiniti sensati per la ghisa: cambiali solo se sai perché.",
         "data": {
-          "on_below": "Accendi sotto il target (K)",
-          "off_above": "Spegni sopra il target (K)",
+          "on_below": "Accendi sotto il target (°C)",
+          "off_above": "Spegni sopra il target (°C)",
           "min_on": "Tempo minimo acceso (minuti)",
           "min_off": "Tempo minimo spento (minuti)",
-          "preheat_min_per_k": "Preriscaldo: minuti per ogni grado (K)",
+          "preheat_min_per_k": "Preriscaldo: minuti per ogni grado (°C)",
           "preheat_max": "Preriscaldo: anticipo massimo (minuti)",
           "heartbeat": "Rinvio periodico del comando (minuti, 0 = mai)",
           "history_days": "Giorni di storico conservati",
-          "sensor_hold": "Tolleranza sensore assente (minuti, 0 = subito)"
+          "sensor_hold": "Tolleranza sensore assente (minuti, 0 = subito)",
+          "comp_k": "Compensazione climatica: °C in più per ogni °C sotto il riferimento (0 = spenta)",
+          "comp_ref": "Compensazione climatica: temperatura esterna di riferimento (°C)",
+          "comp_max": "Compensazione climatica: correzione massima (°C)"
         },
         "data_description": {
           "heartbeat": "Rimanda lo stato desiderato al relè: deve essere più breve del timer auto-off dello Shelly, se lo usi.",
           "preheat_min_per_k": "Valore iniziale: in seguito sarà appreso dai dati reali.",
-          "sensor_hold": "Se tutti i sensori di una zona spariscono, si mantiene l'ultima temperatura valida per questo tempo prima del ripiego a cicli fissi. L'antigelo resta sempre attivo."
+          "sensor_hold": "Se tutti i sensori di una zona spariscono, si mantiene l'ultima temperatura valida per questo tempo prima del ripiego a cicli fissi. L'antigelo resta sempre attivo.",
+          "comp_k": "Alza il target quando fuori fa freddo, per compensare la sensazione di freddo da pareti e infissi. Esempio: 0,1 con riferimento 12 °C aggiunge 1,2 °C a 0 °C esterni. Non si applica all'antigelo né ai target impostati a mano."
         }
       }
     },
@@ -167,6 +171,9 @@
       },
       "humidity": {
         "name": "Umidità media"
+      },
+      "model_gain": {
+        "name": "Guadagno del modello (°C/h)"
       },
       "target_temperature": {
         "name": "Temperatura target"

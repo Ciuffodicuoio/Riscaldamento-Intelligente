@@ -9,7 +9,7 @@ STORAGE_VERSION = 1
 # Card servita dall'integrazione (nessuna risorsa da aggiungere a mano)
 FRONTEND_URL_PATH = "/ghisa_climate_static"
 FRONTEND_CARD_FILE = "ghisa-climate-card.js"
-CARD_VERSION = "0.3.6"
+CARD_VERSION = "0.4.0"
 
 # --- Struttura delle options della config entry -------------------------------
 CONF_GENERAL = "general"
@@ -33,6 +33,9 @@ CONF_PREHEAT_PER_K = "preheat_min_per_k"  # minuti per K (provvisorio, poi appre
 CONF_PREHEAT_MAX = "preheat_max"  # minuti
 CONF_HEARTBEAT = "heartbeat"  # minuti, 0 = disattivato
 CONF_HISTORY_DAYS = "history_days"
+CONF_COMP_K = "comp_k"  # °C di target in più per ogni °C sotto il riferimento (0 = spento)
+CONF_COMP_REF = "comp_ref"  # °C esterni sotto i quali parte la compensazione
+CONF_COMP_MAX = "comp_max"  # °C massimi di correzione
 CONF_SENSOR_HOLD = "sensor_hold"  # minuti di tolleranza prima del ripiego (0 = subito)
 
 # Zona
@@ -53,6 +56,10 @@ DEFAULT_ABSENCE_DELAY = 30
 DEFAULT_SENSOR_VALIDITY = 90
 DEFAULT_MAX_OVERRIDE = 8
 DEFAULT_SENSOR_HOLD = 15
+DEFAULT_COMP_K = 0.0  # spenta di default
+DEFAULT_COMP_REF = 12.0
+DEFAULT_COMP_MAX = 2.0
+MODEL_REFRESH_MIN = 60  # ogni quanto si ricalcola il modello appreso
 DEFAULT_ON_BELOW = 0.3
 DEFAULT_OFF_ABOVE = 0.1
 DEFAULT_MIN_ON = 10
@@ -179,6 +186,7 @@ ENTITY_SLUGS: dict[str, str | None] = {
     "decision": "decisione",
     "preheat": "preriscaldo",
     "simulation": "simulazione",
+    "model_gain": "modello_guadagno",
 }
 
 # Chiavi delle entità (per la risposta `ghisa_climate/info` usata dalla card)

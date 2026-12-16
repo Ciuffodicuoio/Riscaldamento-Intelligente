@@ -68,6 +68,7 @@ window.__mkhass = (states, info, opts) => ({
     if (msg.type === "ghisa_climate/holidays/get") return Promise.resolve({holidays: opts.holidays});
     if (msg.type === "ghisa_climate/holidays/set") return Promise.resolve({holidays: msg.holidays.map((h,i)=>({...h,id:h.id||"id"+i}))});
     if (msg.type === "ghisa_climate/log") return Promise.resolve({events: opts.log});
+    if (msg.type === "ghisa_climate/history") return Promise.resolve({columns: ["a","b"], zones: {giorno: [[1, 20.5], [2, null]]}});
     return Promise.reject({message: "?"}); },
 });
 """
@@ -262,6 +263,13 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     check("Sta riscaldando" in sr("r.querySelector('.content').textContent") and "18,2" in sr("r.querySelector('.content').textContent"), "registro con evento")
     shot("desktop_dialog_log")
+    check(sr("!!r.querySelector('[data-a=export]')"), "pulsante 'Esporta storico' presente nel Registro")
+    page.evaluate("() => { window.__dl = null; const o = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window.__dl = this.download; }; }")
+    sr("r.querySelector('[data-a=export]').click()")
+    page.wait_for_timeout(300)
+    hq = [m for m in page.evaluate("window.__ws") if m["type"] == "ghisa_climate/history"]
+    check(len(hq) == 1 and hq[0].get("zone_id") == "giorno", f"esportazione chiede lo storico della zona: {hq}")
+    check(page.evaluate("window.__dl") == "storico_giorno.csv", f"file scaricato: {page.evaluate('window.__dl')}")
     # Escape chiude
     page.keyboard.press("Escape")
     sr("r.querySelector('.overlay') && r.querySelector('.overlay').dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}))")

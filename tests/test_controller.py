@@ -161,3 +161,19 @@ def test_fallback_respects_window_and_off():
 @pytest.mark.parametrize("temp", [None])
 def test_off_mode_without_sensor_stays_off(temp):
     assert decide(inp(control_temp=temp, hvac_mode="off"), P).heat is False
+
+
+# ------------------------------------------------ compensazione climatica (v0.4)
+from custom_components.ghisa_climate.controller import compensation  # noqa: E402
+
+
+def test_compensation_is_off_by_default():
+    assert compensation(0.0, 12.0, 2.0, 0.0) == 0.0
+
+
+def test_compensation_scales_with_cold_and_is_capped():
+    assert compensation(0.1, 12.0, 2.0, 2.0) == 1.0  # 0,1 × (12 − 2)
+    assert compensation(0.1, 12.0, 2.0, 0.0) == 1.2
+    assert compensation(0.1, 12.0, 2.0, -20.0) == 2.0  # tetto
+    assert compensation(0.1, 12.0, 2.0, 15.0) == 0.0  # sopra il riferimento: niente
+    assert compensation(0.1, 12.0, 2.0, None) == 0.0  # esterna ignota: niente

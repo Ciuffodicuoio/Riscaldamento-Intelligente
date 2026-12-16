@@ -14,7 +14,7 @@
   "name": "Riscaldamento Intelligente",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.3.6",
+  "version": "0.4.0",
   "documentation": "https://github.com/Ciuffodicuoio/Riscaldamento-Intelligente",
   "issue_tracker": "https://github.com/Ciuffodicuoio/Riscaldamento-Intelligente/issues"
 }

@@ -520,3 +520,58 @@ async def test_history_is_saved_periodically_while_running(hass, hass_storage, f
             first = len(hass_storage[key]["data"]["zones"]["z"])
             assert first >= 10
     assert len(hass_storage[key]["data"]["zones"]["z"]) > first  # e continua ad aggiornarsi
+
+
+# ------------------------------------- v0.4: compensazione, modello, esportazione
+async def test_climate_compensation_raises_the_chased_target(hass, setup, freezer):
+    from dataclasses import replace
+
+    base = float(hass.states.get("sensor.riscaldamento_giorno_target_effettivo").state)
+    hass.states.async_set("sensor.esterno", "2.0", T_UNIT, force_update=True)
+    temp(hass, base)  # esattamente sul target
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "idle"  # compensazione spenta di default
+    setup.general = replace(setup.general, comp_k=0.1, comp_ref=12.0, comp_max=2.0)
+    await tick(hass, setup, freezer, 11)
+    assert hass.states.get(DECISIONE).state == "heating"  # target inseguito: base + 1,0 °C
+    attrs = hass.states.get("sensor.riscaldamento_giorno_target_effettivo").attributes
+    assert attrs["compensation"] == 1.0
+    assert float(hass.states.get("sensor.riscaldamento_giorno_target_effettivo").state) == base  # il target mostrato non cambia
+
+
+async def test_compensation_does_not_touch_frost_target(hass, setup, freezer):
+    from dataclasses import replace
+
+    setup.general = replace(setup.general, comp_k=0.1)
+    hass.states.async_set("sensor.esterno", "0.0", T_UNIT, force_update=True)
+    await hass.services.async_call("climate", "set_preset_mode", {"entity_id": GIORNO, "preset_mode": "antigelo"}, blocking=True)
+    await tick(hass, setup, freezer, 1)
+    assert hass.states.get("sensor.riscaldamento_giorno_target_effettivo").attributes["compensation"] == 0.0
+
+
+async def test_model_sensor_reports_learned_gain(hass, setup, freezer):
+    from tests.test_learning import synth
+
+    base = dt_util.utcnow().timestamp()
+    rows = synth(0.6, -0.1)
+    shift = int(base // 300 * 300) - rows[-1][0] - 3600
+    for r in rows:
+        r[0] += shift
+    setup.history.zones["giorno"] = rows
+    setup._next_model_ts = 0.0
+    await tick(hass, setup)
+    st = hass.states.get("sensor.riscaldamento_giorno_modello_guadagno")
+    assert abs(float(st.state) - 0.6) < 0.03
+    assert st.attributes["suggested_preheat_min_per_c"] is not None
+
+
+async def test_history_export_needs_admin_and_returns_rows(hass, setup, hass_ws_client, hass_read_only_access_token):
+    setup.history.zones["giorno"] = [[1, 20.0, 5.0, 0.5, 0.5, 21.0, 2]]
+    admin = await hass_ws_client(hass)
+    await admin.send_json({"id": 1, "type": f"{DOMAIN}/history", "zone_id": "giorno"})
+    res = (await admin.receive_json())["result"]
+    assert res["zones"]["giorno"] == [[1, 20.0, 5.0, 0.5, 0.5, 21.0, 2]]
+    assert res["columns"][1] == "temperatura_c"
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+    await reader.send_json({"id": 1, "type": f"{DOMAIN}/history", "zone_id": "giorno"})
+    assert (await reader.receive_json())["success"] is False

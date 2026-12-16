@@ -3,7 +3,7 @@
  * Componente web senza dipendenze: anello del termostato, comandi, editor delle
  * fasce settimanali, ferie e registro delle decisioni.
  */
-const CARD_VERSION = "0.3.6";
+const CARD_VERSION = "0.4.0";
 const CARD_TAG = "ghisa-climate-card";
 const EDITOR_TAG = "ghisa-climate-card-editor";
 
@@ -51,6 +51,8 @@ const STRINGS = {
     from: "Dal",
     to: "al",
     no_log: "Nessuna decisione registrata.",
+    export_history: "Esporta storico (CSV)",
+    exporting: "Esportazione…",
     unavailable: "Non disponibile",
     loading: "Caricamento…",
     not_loaded: "Riscaldamento Intelligente non è attivo",
@@ -695,6 +697,10 @@ class GhisaClimateCard extends HTMLElement {
   }
 
   _logHtml() {
+    const btn = `<div style="margin-top:12px"><button class="btn" data-a="export">${esc(this._t("export_history"))}</button></div>`;
+    return this._logTable() + btn;
+  }
+  _logTable() {
     const d = this._dialog;
     if (d.log === null) {
       d.log = "loading";
@@ -713,12 +719,35 @@ class GhisaClimateCard extends HTMLElement {
     return `<table><thead><tr><th></th><th></th><th>${esc(this._t("current"))}</th><th>${esc(this._t("target"))}</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
+  async _exportHistory(btn) {
+    const d = this._dialog;
+    btn.disabled = true; btn.textContent = this._t("exporting");
+    try {
+      const r = await this._hass.callWS({ type: "ghisa_climate/history", zone_id: d.zone.id });
+      const rows = r.zones[d.zone.id] || [];
+      const csv = [r.columns.join(","), ...rows.map((x) => x.map((v) => (v === null ? "" : v)).join(","))].join("\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = `storico_${d.zone.id}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      btn.textContent = this._t("export_history");
+    } catch (err) {
+      d.error = (err && err.code === "unauthorized") ? this._t("admin_needed") : (err && err.message) || String(err);
+      this._renderDialog();
+      return;
+    }
+    btn.disabled = false;
+  }
+
   _bindDialog(sheet) {
     const d = this._dialog;
     sheet.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { d.tab = b.dataset.tab; d.error = ""; d.ok = ""; this._renderDialog(); }));
     sheet.querySelectorAll("[data-a=close]").forEach((b) => b.addEventListener("click", () => this._closeDialog()));
     const save = sheet.querySelector("[data-a=save]");
     if (save) save.addEventListener("click", () => this._save());
+    const exp = sheet.querySelector("[data-a=export]");
+    if (exp) exp.addEventListener("click", () => this._exportHistory(exp));
     if (!d.week) return;
     sheet.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => { d.day = b.dataset.day; this._renderDialog(); }));
     const add = sheet.querySelector("[data-a=add]");

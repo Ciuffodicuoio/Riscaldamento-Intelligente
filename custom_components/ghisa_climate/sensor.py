@@ -64,7 +64,7 @@ ZONE_SENSORS: tuple[ZoneSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value_fn=lambda s: s.target,
-        attrs_fn=lambda s: {"preset": s.preset},
+        attrs_fn=lambda s: {"preset": s.preset, "compensation": s.compensation},
     ),
     ZoneSensorDescription(
         key="next_change",
@@ -79,6 +79,16 @@ ZONE_SENSORS: tuple[ZoneSensorDescription, ...] = (
         device_class=SensorDeviceClass.ENUM,
         options=REASONS,
         value_fn=lambda s: s.reason or None,
+    ),
+    ZoneSensorDescription(
+        key="model_gain",
+        translation_key="model_gain",
+        native_unit_of_measurement="°C/h",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        entity_registry_enabled_default=True,
+        value_fn=lambda s: s.model["gain_c_per_h"] if s.model else None,
+        attrs_fn=lambda s: dict(s.model) if s.model else {},
     ),
     ZoneSensorDescription(
         key="decision",

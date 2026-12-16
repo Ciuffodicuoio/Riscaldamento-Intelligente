@@ -121,20 +121,24 @@
         "title": "Advanced parameters",
         "description": "Sensible defaults for cast iron: change only if you know why.",
         "data": {
-          "on_below": "Turn on below target (K)",
-          "off_above": "Turn off above target (K)",
+          "on_below": "Turn on below target (°C)",
+          "off_above": "Turn off above target (°C)",
           "min_on": "Minimum on time (minutes)",
           "min_off": "Minimum off time (minutes)",
-          "preheat_min_per_k": "Preheat: minutes per kelvin",
+          "preheat_min_per_k": "Preheat: minutes per degree (°C)",
           "preheat_max": "Preheat: maximum lead (minutes)",
           "heartbeat": "Periodic command resend (minutes, 0 = never)",
           "history_days": "Days of history kept",
-          "sensor_hold": "Missing-sensor tolerance (minutes, 0 = immediate)"
+          "sensor_hold": "Missing-sensor tolerance (minutes, 0 = immediate)",
+          "comp_k": "Climate compensation: extra °C per °C below the reference (0 = off)",
+          "comp_ref": "Climate compensation: outdoor reference temperature (°C)",
+          "comp_max": "Climate compensation: maximum correction (°C)"
         },
         "data_description": {
           "heartbeat": "Resends the desired state to the relay: must be shorter than the Shelly auto-off timer, if you use one.",
           "preheat_min_per_k": "Initial value: it will later be learned from real data.",
-          "sensor_hold": "If all sensors of a zone go missing, the last valid temperature is held for this long before the fixed-cycle fallback. Frost protection always stays active."
+          "sensor_hold": "If all sensors of a zone go missing, the last valid temperature is held for this long before the fixed-cycle fallback. Frost protection always stays active.",
+          "comp_k": "Raises the target when it is cold outside, to offset the chill from walls and windows. Example: 0.1 with a 12 °C reference adds 1.2 °C at 0 °C outdoors. Not applied to frost protection or manually set targets."
         }
       }
     },
@@ -167,6 +171,9 @@
       },
       "humidity": {
         "name": "Average humidity"
+      },
+      "model_gain": {
+        "name": "Model gain (°C/h)"
       },
       "target_temperature": {
         "name": "Target temperature"

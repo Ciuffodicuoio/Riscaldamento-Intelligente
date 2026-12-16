@@ -10,6 +10,9 @@ from .const import (
     CONF_ABSENCE_DELAY,
     CONF_BOOST_DURATION,
     CONF_HEARTBEAT,
+    CONF_COMP_K,
+    CONF_COMP_MAX,
+    CONF_COMP_REF,
     CONF_SENSOR_HOLD,
     CONF_HISTORY_DAYS,
     CONF_HUMIDITY_SENSORS,
@@ -36,6 +39,9 @@ from .const import (
     DEFAULT_ABSENCE_DELAY,
     DEFAULT_BOOST_DURATION,
     DEFAULT_HEARTBEAT,
+    DEFAULT_COMP_K,
+    DEFAULT_COMP_MAX,
+    DEFAULT_COMP_REF,
     DEFAULT_SENSOR_HOLD,
     DEFAULT_HISTORY_DAYS,
     DEFAULT_MAX_OVERRIDE,
@@ -72,6 +78,9 @@ class GeneralConfig:
     heartbeat: float = DEFAULT_HEARTBEAT  # minuti, 0 = nessun rinvio periodico
     history_days: float = DEFAULT_HISTORY_DAYS
     sensor_hold: float = DEFAULT_SENSOR_HOLD  # minuti
+    comp_k: float = DEFAULT_COMP_K
+    comp_ref: float = DEFAULT_COMP_REF
+    comp_max: float = DEFAULT_COMP_MAX
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> GeneralConfig:
@@ -98,6 +107,9 @@ class GeneralConfig:
             heartbeat=float(data.get(CONF_HEARTBEAT, DEFAULT_HEARTBEAT)),
             history_days=float(data.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS)),
             sensor_hold=float(data.get(CONF_SENSOR_HOLD, DEFAULT_SENSOR_HOLD)),
+            comp_k=float(data.get(CONF_COMP_K, DEFAULT_COMP_K)),
+            comp_ref=float(data.get(CONF_COMP_REF, DEFAULT_COMP_REF)),
+            comp_max=float(data.get(CONF_COMP_MAX, DEFAULT_COMP_MAX)),
         )
 
 
@@ -162,6 +174,8 @@ class ZoneSnapshot:
     heat_request: bool = False  # richiesta di calore decisa dal controller
     decision: str = ""
     preheat_enabled: bool = True
+    compensation: float = 0.0  # °C aggiunti al target dalla compensazione climatica
+    model: dict[str, Any] | None = None  # modello termico appreso (solo osservazione)
 
 
 @dataclass
