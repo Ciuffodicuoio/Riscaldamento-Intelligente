@@ -1,7 +1,16 @@
 # Riscaldamento Intelligente
 
+> ## ⚠️ Progetto sperimentale, in sviluppo
+> Questa integrazione è **in fase sperimentale** e non è terminata né validata su larga scala:
+> il comportamento, i nomi delle entità e le impostazioni possono cambiare tra una versione e l'altra,
+> senza compatibilità garantita. Pilota un relè collegato a una **caldaia**: usala solo se sai cosa
+> stai facendo, tieni sempre a portata di mano il comando manuale dell'impianto e **non fare
+> affidamento su di essa come unica protezione antigelo**. Viene fornita "così com'è", senza garanzie.
+> È sviluppata e provata su un solo impianto (termosifoni in ghisa, due zone, Shelly 1): su altri
+> impianti non è stata testata.
+
 Integrazione per Home Assistant: termostato per zone con schedule settimanale, ferie, boost e
-algoritmo predittivo pensato per impianti a termosifoni in ghisa (alta inerzia termica).
+algoritmo intelligente (modo predittivo in arrivo) pensato per impianti a termosifoni in ghisa (alta inerzia termica).
 
 > **Stato: v0.3.6, fase di prova.** Aggiunge il controller (isteresi per la ghisa, tempi minimi,
 > preriscaldo, antigelo, ripiego senza sensori). **Parte in modalità "Solo simulazione"**: decide e

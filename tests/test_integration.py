@@ -42,8 +42,8 @@ def test_manifest_is_valid():
 
 # --------------------------------------------------------------------- helper
 async def _create_entry(hass: HomeAssistant):
-    hass.states.async_set("person.tommaso", "home")
-    hass.states.async_set("person.alice", "home")
+    hass.states.async_set("person.persona_1", "home")
+    hass.states.async_set("person.persona_2", "home")
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
     )
@@ -52,7 +52,7 @@ async def _create_entry(hass: HomeAssistant):
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         {
-            "presence_entities": ["person.tommaso", "person.alice"],
+            "presence_entities": ["person.persona_1", "person.persona_2"],
             "absence_delay": 30,
             "outdoor_entity": "sensor.esterno",
             "weather_entity": "weather.casa",
