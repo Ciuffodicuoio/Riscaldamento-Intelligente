@@ -159,6 +159,19 @@ with sync_playwright() as p:
     temps = [c[2]["temperature"] for c in page.evaluate("window.__calls") if c[1] == "set_temperature"]
     check(temps == [22.0], f"i click ravvicinati diventano UNA chiamata set_temperature(22.0): {temps}")
 
+    # ---- relè manuale: pulsante per riprendere il controllo
+    s_m, i_m = make_hass(nxt)
+    s_m["sensor.g_dec"]["state"] = "manual_relay"
+    page.evaluate("([s,i,o]) => { window.__el.hass = window.__mkhass(s,i,o) }", [s_m, i_m, opts])
+    page.wait_for_timeout(100)
+    check("Riprendi il controllo" in (q("#actions") or ""), "relè manuale → pulsante 'Riprendi il controllo'")
+    check("Relè manuale" in (q("#status") or ""), "relè manuale mostrato al centro")
+    page.evaluate("window.__calls.length = 0")
+    page.evaluate("() => window.__el.shadowRoot.querySelector('[data-act=cancel]').click()")
+    check(["ghisa_climate","cancel_override",{"entity_id":"climate.riscaldamento_giorno"}] in page.evaluate("window.__calls"), "'Riprendi' → cancel_override")
+    set_hass()
+    check("Riprendi" not in (q("#actions") or ""), "pulsante 'Riprendi' assente in stato normale")
+
     # ---- trascinamento
     set_hass()
     page.evaluate("window.__calls.length = 0")
@@ -169,20 +182,21 @@ with sync_playwright() as p:
     def drag(deg_from, deg_to):
         x0,y0 = at(deg_from); page.mouse.move(x0,y0); page.mouse.down()
         x1,y1 = at(deg_to); page.mouse.move(x1,y1, steps=4); page.mouse.up()
-    drag(135+270*(21-5)/25, 135+270*(24-5)/25)   # da 21 a 24 °C
-    t = [c[2]["temperature"] for c in page.evaluate("window.__calls") if c[1]=="set_temperature"]
-    check(t == [24.0], f"trascinamento fino a 24 °C → {t}")
-    page.evaluate("window.__calls.length = 0")
-    drag(135+270*(24-5)/25, 135+270+30)          # oltre la fine → massimo 30
-    t = [c[2]["temperature"] for c in page.evaluate("window.__calls") if c[1]=="set_temperature"]
-    check(t == [30.0], f"oltre la fine dell'arco si ferma a 30 → {t}")
-    page.evaluate("window.__calls.length = 0")
-    page.mouse.move(cx, cy); page.mouse.down(); page.mouse.up()   # click al centro: nessun effetto
+    drag(135+270*(21-5)/25, 135+270*(24-5)/25)   # trascinamento: nessun effetto
+    check(page.evaluate("window.__calls.length") == 0, "trascinare l'anello non cambia il target")
+    page.mouse.click(*at(135+270*(24-5)/25))       # tocco sull'arco: nessun effetto
+    check(page.evaluate("window.__calls.length") == 0, "toccare l'anello non cambia il target")
+    page.mouse.move(cx, cy); page.mouse.down(); page.mouse.up()   # click al centro
     check(page.evaluate("window.__calls.length") == 0, "click al centro dell'anello non cambia il target")
-    set_hass(mode="off")
+    page.click("#plus") if False else page.evaluate("() => window.__el.shadowRoot.getElementById('plus').click()")
+    page.wait_for_timeout(800)
+    t = [c[2]["temperature"] for c in page.evaluate("window.__calls") if c[1]=="set_temperature"]
+    check(len(t) == 1, f"il pulsante + imposta una sola volta il target → {t}")
     page.evaluate("window.__calls.length = 0")
-    drag(135+270*(21-5)/25, 135+270*(24-5)/25)
-    check(page.evaluate("window.__calls.length") == 0, "con zona spenta l'anello non è modificabile")
+    set_hass(mode="off")
+    page.evaluate("() => window.__el.shadowRoot.getElementById('plus').click()")
+    page.wait_for_timeout(800)
+    check(page.evaluate("window.__calls.length") == 0, "con zona spenta il target non è modificabile")
     shot("desktop_off")
     set_hass()
 

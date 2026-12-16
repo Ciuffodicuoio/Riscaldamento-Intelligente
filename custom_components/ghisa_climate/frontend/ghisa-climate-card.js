@@ -3,7 +3,7 @@
  * Componente web senza dipendenze: anello del termostato, comandi, editor delle
  * fasce settimanali, ferie e registro delle decisioni.
  */
-const CARD_VERSION = "0.3.2";
+const CARD_VERSION = "0.3.6";
 const CARD_TAG = "ghisa-climate-card";
 const EDITOR_TAG = "ghisa-climate-card-editor";
 
@@ -15,6 +15,7 @@ const STRINGS = {
     off: "Spento",
     boost: "Boost",
     cancel_override: "Annulla",
+    resume: "Riprendi il controllo",
     override_until: "Fino alle {time}",
     target: "Target",
     current: "Attuale",
@@ -144,7 +145,7 @@ ha-card { display:block; position:relative; overflow:hidden; container-type:inli
 .banner { background:color-mix(in srgb, var(--warning-color, #ffa600) 20%, transparent); color:var(--primary-text-color); border-left:4px solid var(--warning-color, #ffa600); border-radius:8px; padding:8px 12px; font-size:.85rem; }
 .body { display:grid; gap:12px; grid-template-columns:1fr; align-items:center; }
 @container (min-width: 560px) { .body { grid-template-columns:minmax(220px,340px) 1fr; gap:24px; } }
-.ringbox { border-radius:50%; outline-offset:-6px; position:relative; width:100%; max-width:340px; margin:0 auto; aspect-ratio:1; touch-action:none; user-select:none; -webkit-user-select:none; }
+.ringbox { border-radius:50%; outline-offset:-6px; position:relative; width:100%; max-width:340px; margin:0 auto; aspect-ratio:1; user-select:none; -webkit-user-select:none; }
 svg { width:100%; height:100%; display:block; }
 .track { fill:none; stroke:var(--divider-color, #444); stroke-width:12; stroke-linecap:round; }
 .fill { fill:none; stroke:var(--ghisa-accent, var(--primary-color)); stroke-width:12; stroke-linecap:round; transition:stroke .3s; }
@@ -229,7 +230,6 @@ class GhisaClimateCard extends HTMLElement {
     this._infoError = null;
     this._infoPending = false;
     this._sig = "";
-    this._drag = null; // {value}
     this._pendingTarget = null;
     this._built = false;
     this._dialog = null;
@@ -382,11 +382,8 @@ class GhisaClimateCard extends HTMLElement {
         this._hass.callService("climate", "set_hvac_mode", { entity_id: this._config.entity, hvac_mode: b.dataset.mode })));
     root.getElementById("minus").addEventListener("click", () => this._step(-0.5));
     root.getElementById("plus").addEventListener("click", () => this._step(0.5));
+    // L'anello è solo un indicatore: il target si cambia con + e − (nessun tocco o trascinamento)
     const box = root.getElementById("ringbox");
-    box.addEventListener("pointerdown", (e) => this._dragStart(e));
-    box.addEventListener("pointermove", (e) => this._dragMove(e));
-    box.addEventListener("pointerup", (e) => this._dragEnd(e));
-    box.addEventListener("pointercancel", () => { this._drag = null; this._update(); });
     box.addEventListener("keydown", (e) => {
       if (e.key === "ArrowUp" || e.key === "ArrowRight") { e.preventDefault(); this._step(0.5); }
       if (e.key === "ArrowDown" || e.key === "ArrowLeft") { e.preventDefault(); this._step(-0.5); }
@@ -400,42 +397,10 @@ class GhisaClimateCard extends HTMLElement {
     });
   }
 
-  /* ---- target: trascinamento e passi ---- */
-  _angleToValue(e) {
-    const rect = this.shadowRoot.getElementById("ringbox").getBoundingClientRect();
-    const dx = e.clientX - (rect.left + rect.width / 2), dy = e.clientY - (rect.top + rect.height / 2);
-    let a = ((Math.atan2(dy, dx) * 180) / Math.PI - RING.start + 360) % 360;
-    if (a > RING.sweep) a = a > RING.sweep + (360 - RING.sweep) / 2 ? 0 : RING.sweep;
-    const raw = this._tmin + (a / RING.sweep) * (this._tmax - this._tmin);
-    return clamp(Math.round(raw * 2) / 2, this._tmin, this._tmax);
-  }
+  /* ---- target: solo passi + / − ---- */
   _editable() {
     const c = this._stateOf(this._config.entity);
     return c && c.state !== "off" && c.state !== "unavailable";
-  }
-  _dragStart(e) {
-    if (!this._editable()) return;
-    const box = this.shadowRoot.getElementById("ringbox");
-    // l'anello è sensibile solo vicino alla traccia, non sui pulsanti/centro
-    if (e.target.closest(".stepper button")) return;
-    const rect = box.getBoundingClientRect();
-    const dist = Math.hypot(e.clientX - (rect.left + rect.width / 2), e.clientY - (rect.top + rect.height / 2)) / (rect.width / 200);
-    if (dist < RING.r - 28) return;
-    box.setPointerCapture && box.setPointerCapture(e.pointerId);
-    this._drag = { value: this._angleToValue(e) };
-    this._update();
-  }
-  _dragMove(e) {
-    if (!this._drag) return;
-    this._drag.value = this._angleToValue(e);
-    this._update();
-  }
-  _dragEnd(e) {
-    if (!this._drag) return;
-    const value = this._drag.value;
-    this._drag = null;
-    this._commitTarget(value);
-    void e;
   }
   _currentTarget() {
     const c = this._stateOf(this._config.entity);
@@ -469,7 +434,7 @@ class GhisaClimateCard extends HTMLElement {
     const gl = (k) => this._stateOf(this._info.global_entities[k]);
     const mode = climate.state;
     const current = num(a.current_temperature);
-    const target = this._drag ? this._drag.value : this._pendingTarget ?? this._currentTarget();
+    const target = this._pendingTarget ?? this._currentTarget();
     const heating = a.hvac_action === "heating" || (ent("decision") && ["heating", "preheat", "frost"].includes(ent("decision").state) && a.relay_on === true);
     const off = mode === "off";
 
@@ -525,6 +490,9 @@ class GhisaClimateCard extends HTMLElement {
       const until = a.override_until ? new Date(a.override_until) : null;
       const time = until ? until.toLocaleTimeString(this._locale(), { hour: "2-digit", minute: "2-digit" }) : "";
       html += `<button class="chip" data-act="cancel">✕ ${esc(this._t("cancel_override"))}${time ? ` · ${esc(this._t("override_until", { time }))}` : ""}</button>`;
+    }
+    if (decision && decision.state === "manual_relay") {
+      html += `<button class="chip warn" data-act="cancel">↺ ${esc(this._t("resume"))}</button>`;
     }
     actions.innerHTML = html;
 

@@ -128,11 +128,13 @@
           "preheat_min_per_k": "Preheat: minutes per kelvin",
           "preheat_max": "Preheat: maximum lead (minutes)",
           "heartbeat": "Periodic command resend (minutes, 0 = never)",
-          "history_days": "Days of history kept"
+          "history_days": "Days of history kept",
+          "sensor_hold": "Missing-sensor tolerance (minutes, 0 = immediate)"
         },
         "data_description": {
           "heartbeat": "Resends the desired state to the relay: must be shorter than the Shelly auto-off timer, if you use one.",
-          "preheat_min_per_k": "Initial value: it will later be learned from real data."
+          "preheat_min_per_k": "Initial value: it will later be learned from real data.",
+          "sensor_hold": "If all sensors of a zone go missing, the last valid temperature is held for this long before the fixed-cycle fallback. Frost protection always stays active."
         }
       }
     },

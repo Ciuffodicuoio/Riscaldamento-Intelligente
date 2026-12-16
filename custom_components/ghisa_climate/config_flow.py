@@ -22,6 +22,7 @@ from .const import (
     CONF_BOOST_DURATION,
     CONF_GENERAL,
     CONF_HEARTBEAT,
+    CONF_SENSOR_HOLD,
     CONF_HISTORY_DAYS,
     CONF_HUMIDITY_SENSORS,
     CONF_IGNORE_PRESENCE,
@@ -48,6 +49,7 @@ from .const import (
     DEFAULT_ABSENCE_DELAY,
     DEFAULT_BOOST_DURATION,
     DEFAULT_HEARTBEAT,
+    DEFAULT_SENSOR_HOLD,
     DEFAULT_HISTORY_DAYS,
     DEFAULT_MAX_OVERRIDE,
     DEFAULT_MIN_OFF,
@@ -133,6 +135,7 @@ ADVANCED_DEFAULTS: dict[str, float] = {
     CONF_PREHEAT_MAX: DEFAULT_PREHEAT_MAX,
     CONF_HEARTBEAT: DEFAULT_HEARTBEAT,
     CONF_HISTORY_DAYS: DEFAULT_HISTORY_DAYS,
+    CONF_SENSOR_HOLD: DEFAULT_SENSOR_HOLD,
 }
 
 
@@ -148,6 +151,7 @@ def advanced_schema() -> vol.Schema:
             vol.Optional(CONF_PREHEAT_MAX, default=d[CONF_PREHEAT_MAX]): _number(30, 480, 10, "min"),
             vol.Optional(CONF_HEARTBEAT, default=d[CONF_HEARTBEAT]): _number(0, 120, 1, "min"),
             vol.Optional(CONF_HISTORY_DAYS, default=d[CONF_HISTORY_DAYS]): _number(7, 90, 1, "giorni"),
+            vol.Optional(CONF_SENSOR_HOLD, default=d[CONF_SENSOR_HOLD]): _number(0, 60, 1, "min"),
         }
     )
 

@@ -83,6 +83,8 @@ class ZoneRuntime:
     last_command_at: datetime | None = None
     external_until: datetime | None = None  # mano libera: relè cambiato a mano
     command_failed: bool = False
+    last_valid_temp: float | None = None  # ultima temperatura di controllo valida
+    last_valid_at: datetime | None = None
 
 
 def _entity_present(state: State | None) -> bool | None:
@@ -188,6 +190,8 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         until = min(snap.next_change, cap) if snap and snap.next_change else cap
         rt.external_until = until
         rt.requested = observed
+        rt.reason = DECISION_MANUAL_RELAY
+        rt.logged = (observed, DECISION_MANUAL_RELAY, False)  # il ciclo successivo non lo registra di nuovo
         self._log(zone.id, observed, DECISION_MANUAL_RELAY, snap, now)
 
     # --------------------------------------------------------------------- lettura
@@ -417,14 +421,14 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
             source=OVERRIDE_BOOST if source == OVERRIDE_BOOST else OVERRIDE_MANUAL,
         )
         self.store.set_override(zone_id, override)
-        self._resume_control(zone_id)
+        self.resume_control(zone_id)
         await self.async_refresh()
         return override
 
     async def async_clear_override(self, zone_id: str) -> None:
         self._check_zone(zone_id)
         self.store.clear_override(zone_id)
-        self._resume_control(zone_id)
+        self.resume_control(zone_id)
         await self.async_refresh()
 
     async def async_set_schedule(self, zone_id: str, week: Any) -> dict:
@@ -445,7 +449,7 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         return normalized
 
     # ------------------------------------------------------------------ controllo
-    def _resume_control(self, zone_id: str) -> None:
+    def resume_control(self, zone_id: str) -> None:
         """Una scelta esplicita dell'utente riprende il controllo dopo un intervento a mano."""
         rt = self._runtime.get(zone_id)
         if rt is not None:
@@ -486,6 +490,12 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         )
 
     async def _send_relay(self, zone: ZoneConfig, rt: ZoneRuntime, on: bool, now: datetime) -> None:
+        # Lo stato atteso si registra PRIMA del comando: un Shelly lento (eco mode)
+        # può eseguirlo e cambiare stato prima che il servizio risponda, oppure
+        # eseguirlo e dare comunque errore/timeout. In entrambi i casi il cambio di
+        # stato è nostro e non va scambiato per un intervento a mano.
+        rt.last_command = on
+        rt.last_command_at = now
         try:
             await self.hass.services.async_call(
                 "homeassistant",
@@ -497,10 +507,8 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
             if not rt.command_failed:
                 _LOGGER.warning("Comando al relè %s fallito: %s", zone.switch, err)
             rt.command_failed = True
-            return  # last_command non aggiornato: si riprova al prossimo ciclo
+            return  # si riprova al ciclo successivo se il relè non è nello stato voluto
         rt.command_failed = False
-        rt.last_command = on
-        rt.last_command_at = now
 
     async def _actuate(
         self, zone: ZoneConfig, rt: ZoneRuntime, snap: ZoneSnapshot, desired: bool, now: datetime
@@ -554,10 +562,22 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         if previous is None:
             previous = bool(snap.relay_on) if not sim else False
 
+        # Buco breve dei sensori (es. Zigbee che sparisce per qualche minuto): si
+        # tiene l'ultima temperatura valida per la tolleranza, poi scatta il ripiego.
+        control_temp = snap.control_temp
+        if control_temp is not None:
+            rt.last_valid_temp, rt.last_valid_at = control_temp, now
+        elif (
+            rt.last_valid_temp is not None
+            and rt.last_valid_at is not None
+            and now - rt.last_valid_at <= timedelta(minutes=self.general.sensor_hold)
+        ):
+            control_temp = rt.last_valid_temp
+
         decision = decide(
             ControlInput(
                 now=now,
-                control_temp=snap.control_temp,
+                control_temp=control_temp,
                 target=snap.target if snap.target is not None else presets[PRESET_ABSENCE],
                 frost_temp=presets[PRESET_FROST],
                 hvac_mode=mode,

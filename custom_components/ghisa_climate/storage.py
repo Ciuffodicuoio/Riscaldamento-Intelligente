@@ -262,8 +262,8 @@ class HistoryStore:
     """Storico a intervalli per l'apprendimento, in un file separato.
 
     Il file cresce (qualche centinaio di KB per zona): non va mescolato con le
-    impostazioni, che vengono riscritte spesso. Scrittura ritardata di un'ora e
-    forzata allo scaricamento.
+    impostazioni, che vengono riscritte spesso. Salvataggio periodico ogni ora e
+    forzato allo scaricamento.
     """
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
@@ -271,6 +271,7 @@ class HistoryStore:
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.history"
         )
         self.zones: dict[str, list[list[Any]]] = {}
+        self._next_flush_ts = 0.0  # prossimo salvataggio periodico (epoch s)
 
     async def async_load(self) -> None:
         stored = await self._store.async_load()
@@ -288,7 +289,15 @@ class HistoryStore:
             return
         kept = prune_rows(self.zones.get(zone_id, []) + rows, now_ts, days)
         self.zones[zone_id] = kept
-        self._store.async_delay_save(lambda: {"zones": self.zones}, HISTORY_FLUSH_MIN * 60)
+        # async_delay_save di HA funziona da "debounce": ogni chiamata sposta in
+        # avanti la scrittura. Con una riga ogni 5 minuti il file non si
+        # scriverebbe mai finché HA gira (solo allo spegnimento pulito: un
+        # blocco o un'interruzione di corrente farebbero perdere tutto). Si
+        # chiede quindi il salvataggio una volta ogni HISTORY_FLUSH_MIN minuti,
+        # senza risollecitarlo nel frattempo.
+        if now_ts >= self._next_flush_ts:
+            self._next_flush_ts = now_ts + HISTORY_FLUSH_MIN * 60
+            self._store.async_delay_save(lambda: {"zones": self.zones}, 30)
 
     def prune(self, valid_zone_ids: set[str]) -> None:
         for zone_id in set(self.zones) - valid_zone_ids:

@@ -10,6 +10,7 @@ from .const import (
     CONF_ABSENCE_DELAY,
     CONF_BOOST_DURATION,
     CONF_HEARTBEAT,
+    CONF_SENSOR_HOLD,
     CONF_HISTORY_DAYS,
     CONF_HUMIDITY_SENSORS,
     CONF_IGNORE_PRESENCE,
@@ -35,6 +36,7 @@ from .const import (
     DEFAULT_ABSENCE_DELAY,
     DEFAULT_BOOST_DURATION,
     DEFAULT_HEARTBEAT,
+    DEFAULT_SENSOR_HOLD,
     DEFAULT_HISTORY_DAYS,
     DEFAULT_MAX_OVERRIDE,
     DEFAULT_MIN_OFF,
@@ -69,6 +71,7 @@ class GeneralConfig:
     preheat_max: float = DEFAULT_PREHEAT_MAX
     heartbeat: float = DEFAULT_HEARTBEAT  # minuti, 0 = nessun rinvio periodico
     history_days: float = DEFAULT_HISTORY_DAYS
+    sensor_hold: float = DEFAULT_SENSOR_HOLD  # minuti
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> GeneralConfig:
@@ -94,6 +97,7 @@ class GeneralConfig:
             preheat_max=float(data.get(CONF_PREHEAT_MAX, DEFAULT_PREHEAT_MAX)),
             heartbeat=float(data.get(CONF_HEARTBEAT, DEFAULT_HEARTBEAT)),
             history_days=float(data.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS)),
+            sensor_hold=float(data.get(CONF_SENSOR_HOLD, DEFAULT_SENSOR_HOLD)),
         )
 
 

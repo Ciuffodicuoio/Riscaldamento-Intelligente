@@ -173,6 +173,7 @@ class GhisaClimate(GhisaEntity, ClimateEntity):
         if hvac_mode not in self._attr_hvac_modes:
             raise ServiceValidationError(f"Modalità non supportata: {hvac_mode}")
         self.coordinator.store.set_hvac_mode(self._zone.id, hvac_mode.value)
+        self.coordinator.resume_control(self._zone.id)  # una scelta esplicita chiude la "mano libera"
         await self.coordinator.async_refresh()
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
@@ -183,6 +184,7 @@ class GhisaClimate(GhisaEntity, ClimateEntity):
         store.set_manual_preset(self._zone.id, preset_mode)
         store.set_hvac_mode(self._zone.id, MODE_HEAT)
         store.clear_override(self._zone.id)
+        self.coordinator.resume_control(self._zone.id)
         await self.coordinator.async_refresh()
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
@@ -202,10 +204,12 @@ class GhisaClimate(GhisaEntity, ClimateEntity):
 
     async def async_turn_on(self) -> None:
         self.coordinator.store.set_hvac_mode(self._zone.id, MODE_AUTO)
+        self.coordinator.resume_control(self._zone.id)
         await self.coordinator.async_refresh()
 
     async def async_turn_off(self) -> None:
         self.coordinator.store.set_hvac_mode(self._zone.id, MODE_OFF)
+        self.coordinator.resume_control(self._zone.id)
         await self.coordinator.async_refresh()
 
     # ---------------------------------------------------------- servizi dell'integrazione

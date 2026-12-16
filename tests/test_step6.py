@@ -182,6 +182,46 @@ async def test_external_relay_change_hands_off_until_expiry(hass, setup, freezer
     assert hass.states.get(DECISIONE).state != "manual_relay"
 
 
+async def test_choosing_auto_ends_manual_relay_hold(hass, setup, freezer):
+    turn_on = async_mock_service(hass, "homeassistant", "turn_on")
+    async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    hass.states.async_set(RELAY, "on")
+    freezer.tick(timedelta(minutes=1))
+    hass.states.async_set(RELAY, "off")  # pulsante fisico
+    await hass.async_block_till_done()
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "manual_relay"
+    turn_on.clear()
+    freezer.tick(timedelta(minutes=11))  # il relè è spento da oltre il tempo minimo
+    touch_sensors(hass)
+    await hass.services.async_call("climate", "set_hvac_mode", {"entity_id": GIORNO, "hvac_mode": "auto"}, blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(DECISIONE).state == "heating"  # 17 °C con target 19: riprende il controllo
+    assert RELAY in [c.data["entity_id"] for c in turn_on]
+
+
+async def test_cancel_override_service_also_resumes_control(hass, setup, freezer):
+    async_mock_service(hass, "homeassistant", "turn_on")
+    async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    hass.states.async_set(RELAY, "on")
+    freezer.tick(timedelta(minutes=1))
+    hass.states.async_set(RELAY, "off")
+    await hass.async_block_till_done()
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "manual_relay"
+    freezer.tick(timedelta(minutes=11))
+    touch_sensors(hass)
+    await hass.services.async_call(DOMAIN, "cancel_override", {"entity_id": GIORNO}, blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(DECISIONE).state == "heating"
+
+
 async def test_external_change_ignored_inside_grace_after_our_command(hass, setup, freezer):
     async_mock_service(hass, "homeassistant", "turn_on")
     async_mock_service(hass, "homeassistant", "turn_off")
@@ -357,3 +397,126 @@ async def test_zone_devices_are_linked_to_system_device_without_deprecated_param
     await hass.async_block_till_done()
     zones = [d for d in dr.async_entries_for_config_entry(registry, entry.entry_id) if d.id != system.id]
     assert all(z.via_device_id == system.id for z in zones)
+
+
+async def test_command_that_errors_but_takes_effect_is_not_a_manual_change(hass, setup, freezer):
+    """Shelly lento (eco mode): il comando riesce ma HA riceve un errore/timeout."""
+    slow = {"on": False}
+
+    async def turn_on(call):
+        hass.states.async_set(call.data["entity_id"], "on")
+        if slow["on"]:
+            raise HomeAssistantError("timeout")
+
+    async def turn_off(call):
+        hass.states.async_set(call.data["entity_id"], "off")
+        if slow["on"]:
+            raise HomeAssistantError("timeout")
+
+    hass.services.async_register("homeassistant", "turn_on", turn_on)
+    hass.services.async_register("homeassistant", "turn_off", turn_off)
+    await set_sim(hass, False)
+    await tick(hass, setup)  # primo comando (spento) riuscito: baseline "last_command = off"
+    slow["on"] = True
+    freezer.tick(timedelta(hours=2))
+    temp(hass, 17.0)
+    await tick(hass, setup)  # accensione: ha effetto ma il servizio dà errore
+    await hass.async_block_till_done()
+    assert hass.states.get(RELAY).state == "on"
+    assert hass.states.get(DECISIONE).state == "heating"
+
+    freezer.tick(timedelta(hours=2))
+    temp(hass, 22.5)
+    await tick(hass, setup)  # spegnimento: idem
+    await hass.async_block_till_done()
+    assert hass.states.get(DECISIONE).state == "idle"
+    reasons = [e["reason"] for e in setup.store.log() if e["zone"] == "giorno"]
+    assert "manual_relay" not in reasons, reasons
+
+
+async def test_no_duplicate_log_entries_for_a_real_manual_change(hass, setup, freezer):
+    async_mock_service(hass, "homeassistant", "turn_on")
+    async_mock_service(hass, "homeassistant", "turn_off")
+    await set_sim(hass, False)
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    hass.states.async_set(RELAY, "on")
+    freezer.tick(timedelta(minutes=1))
+    hass.states.async_set(RELAY, "off")  # pulsante
+    await hass.async_block_till_done()
+    await tick(hass, setup)
+    await tick(hass, setup, freezer, 1)
+    reasons = [e["reason"] for e in setup.store.log() if e["zone"] == "giorno"]
+    assert reasons.count("manual_relay") == 1, reasons
+
+
+# ------------------------------------------- tolleranza sensore assente (v0.3.5)
+async def _drop_sensor(hass):
+    hass.states.async_set("sensor.soggiorno_t", "unavailable")
+
+
+async def test_short_sensor_dropout_keeps_last_decision(hass, setup, freezer):
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    assert hass.states.get(DECISIONE).state == "heating"
+    await _drop_sensor(hass)
+    await tick(hass, setup, freezer, 5)  # 5 min senza sensore: si tiene l'ultima temperatura
+    assert hass.states.get(DECISIONE).state == "heating"
+    await tick(hass, setup, freezer, 5)  # 10 min: ancora entro i 15
+    assert hass.states.get(DECISIONE).state == "heating"
+
+
+async def test_long_sensor_dropout_goes_to_fallback(hass, setup, freezer):
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    await _drop_sensor(hass)
+    await tick(hass, setup, freezer, 16)  # oltre la tolleranza di 15 min
+    assert hass.states.get(DECISIONE).state == "fallback"
+
+
+async def test_sensor_hold_zero_means_immediate_fallback(hass, setup, freezer):
+    from dataclasses import replace
+
+    setup.general = replace(setup.general, sensor_hold=0)
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    await _drop_sensor(hass)
+    await tick(hass, setup, freezer, 1)
+    assert hass.states.get(DECISIONE).state == "fallback"
+
+
+async def test_sensor_recovery_resets_the_hold(hass, setup, freezer):
+    temp(hass, 17.0)
+    await tick(hass, setup)
+    await _drop_sensor(hass)
+    await tick(hass, setup, freezer, 10)
+    temp(hass, 17.0)  # il sensore torna
+    await tick(hass, setup, freezer, 1)
+    await _drop_sensor(hass)
+    await tick(hass, setup, freezer, 10)  # nuovo buco di 10 min: di nuovo tollerato
+    assert hass.states.get(DECISIONE).state == "heating"
+
+
+# ------------------------------------- salvataggio periodico dello storico (v0.3.6)
+async def test_history_is_saved_periodically_while_running(hass, hass_storage, freezer):
+    """Con una riga ogni 5 min il salvataggio non deve restare rimandato in eterno."""
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    from custom_components.ghisa_climate.storage import HistoryStore
+
+    freezer.move_to(START)
+    store = HistoryStore(hass, "t")
+    await store.async_load()
+    key = f"{DOMAIN}.t.history"
+    base = dt_util.utcnow().timestamp()
+    for i in range(0, 150):  # 12 ore e mezza di righe ogni 5 min, senza mai scaricare
+        ts = base + i * 300
+        store.append("z", [[int(ts), 20.0, 5.0, 0.0, 0.0, 21.0, 2]], ts, 30)
+        freezer.tick(timedelta(minutes=5))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        if i == 20:  # dopo circa 100 minuti il file deve già esistere
+            assert key in hass_storage, "nessun salvataggio dopo 100 minuti di funzionamento"
+            first = len(hass_storage[key]["data"]["zones"]["z"])
+            assert first >= 10
+    assert len(hass_storage[key]["data"]["zones"]["z"]) > first  # e continua ad aggiornarsi

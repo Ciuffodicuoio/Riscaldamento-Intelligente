@@ -128,11 +128,13 @@
           "preheat_min_per_k": "Preriscaldo: minuti per ogni grado (K)",
           "preheat_max": "Preriscaldo: anticipo massimo (minuti)",
           "heartbeat": "Rinvio periodico del comando (minuti, 0 = mai)",
-          "history_days": "Giorni di storico conservati"
+          "history_days": "Giorni di storico conservati",
+          "sensor_hold": "Tolleranza sensore assente (minuti, 0 = subito)"
         },
         "data_description": {
           "heartbeat": "Rimanda lo stato desiderato al relè: deve essere più breve del timer auto-off dello Shelly, se lo usi.",
-          "preheat_min_per_k": "Valore iniziale: in seguito sarà appreso dai dati reali."
+          "preheat_min_per_k": "Valore iniziale: in seguito sarà appreso dai dati reali.",
+          "sensor_hold": "Se tutti i sensori di una zona spariscono, si mantiene l'ultima temperatura valida per questo tempo prima del ripiego a cicli fissi. L'antigelo resta sempre attivo."
         }
       }
     },

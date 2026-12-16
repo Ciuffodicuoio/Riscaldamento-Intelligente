@@ -9,7 +9,7 @@ STORAGE_VERSION = 1
 # Card servita dall'integrazione (nessuna risorsa da aggiungere a mano)
 FRONTEND_URL_PATH = "/ghisa_climate_static"
 FRONTEND_CARD_FILE = "ghisa-climate-card.js"
-CARD_VERSION = "0.3.2"
+CARD_VERSION = "0.3.6"
 
 # --- Struttura delle options della config entry -------------------------------
 CONF_GENERAL = "general"
@@ -33,6 +33,7 @@ CONF_PREHEAT_PER_K = "preheat_min_per_k"  # minuti per K (provvisorio, poi appre
 CONF_PREHEAT_MAX = "preheat_max"  # minuti
 CONF_HEARTBEAT = "heartbeat"  # minuti, 0 = disattivato
 CONF_HISTORY_DAYS = "history_days"
+CONF_SENSOR_HOLD = "sensor_hold"  # minuti di tolleranza prima del ripiego (0 = subito)
 
 # Zona
 CONF_ZONE_ID = "id"
@@ -51,6 +52,7 @@ DEFAULT_ABSENCE_DELAY = 30
 # al variare del valore o con heartbeat lenti, e a 30 min risulterebbero "non validi".
 DEFAULT_SENSOR_VALIDITY = 90
 DEFAULT_MAX_OVERRIDE = 8
+DEFAULT_SENSOR_HOLD = 15
 DEFAULT_ON_BELOW = 0.3
 DEFAULT_OFF_ABOVE = 0.1
 DEFAULT_MIN_ON = 10
@@ -61,7 +63,7 @@ DEFAULT_HEARTBEAT = 15
 DEFAULT_HISTORY_DAYS = 30
 HISTORY_BUCKET_MIN = 5
 HISTORY_FLUSH_MIN = 60
-EXTERNAL_RELAY_GRACE_S = 20  # dopo un nostro comando, ignora per questo tempo i cambi di stato
+EXTERNAL_RELAY_GRACE_S = 45  # dopo un nostro comando, ignora per questo tempo i cambi di stato (Shelly lento)
 DECISION_LOG_SIZE = 200
 DEFAULT_BOOST_DURATION = 2
 DEFAULT_WINDOW_OPEN_DELAY = 2
