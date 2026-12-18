@@ -2,7 +2,9 @@
 
 Ogni zona produce una riga ogni 5 minuti con i valori medi pesati sul tempo:
     [inizio_epoch_s, T, T_esterna, frazione_relè_acceso, frazione_richiesta,
-     target, flags]
+     target, flags, umidità_zona, umidità_esterna, radiazione_solare, vento]
+Le ultime quattro sono state aggiunte nella v0.4.1: le righe più vecchie hanno
+solo i primi sette valori.
 `T`, `T_esterna`, `frazione_*` e `target` sono None se nell'intervallo non c'è
 stato alcun dato valido. flags: bit0 finestra sospesa, bit1 presenza,
 bit2 simulazione (relè non pilotato da noi).
@@ -20,6 +22,7 @@ MIN_COVERAGE = 0.5  # frazione minima dell'intervallo coperta da campioni
 FLAG_WINDOW = 1
 FLAG_PRESENT = 2
 FLAG_SIMULATION = 4
+EXTRA_COUNT = 4  # umidità zona, umidità esterna, radiazione solare, vento
 
 
 @dataclass
@@ -31,6 +34,7 @@ class _Sample:
     requested: bool
     target: float | None
     flags: int
+    extra: tuple[float | None, ...] = (None,) * EXTRA_COUNT
 
 
 @dataclass
@@ -43,6 +47,9 @@ class _Acc:
     requested: float = 0.0
     target: list[float] = field(default_factory=lambda: [0.0, 0.0])
     flags: int = 0
+    extra: list[list[float]] = field(
+        default_factory=lambda: [[0.0, 0.0] for _ in range(EXTRA_COUNT)]
+    )
 
 
 def _avg(pair: list[float], digits: int) -> float | None:
@@ -67,6 +74,7 @@ class Bucketizer:
         requested: bool,
         target: float | None,
         flags: int,
+        extra: tuple[float | None, ...] = (None,) * EXTRA_COUNT,
     ) -> list[list[Any]]:
         """Registra un campione; restituisce le righe completate."""
         rows: list[list[Any]] = []
@@ -84,7 +92,7 @@ class Bucketizer:
                 t0 = seg_end
         elif last is not None and ts - last.ts > self._max_gap:
             self._close(rows)  # buco: chiude l'intervallo parziale e riparte
-        self._last = _Sample(ts, temp, outdoor, relay, requested, target, flags)
+        self._last = _Sample(ts, temp, outdoor, relay, requested, target, flags, tuple(extra))
         return rows
 
     def _close(self, rows: list[list[Any]]) -> None:
@@ -100,6 +108,7 @@ class Bucketizer:
                 round(acc.requested / acc.covered, 2),
                 _avg(acc.target, 1),
                 acc.flags,
+                *[_avg(pair, 1) for pair in acc.extra],
             ]
         )
 
@@ -121,6 +130,10 @@ class Bucketizer:
             acc.target[0] += s.target * dt
             acc.target[1] += dt
         acc.flags = s.flags
+        for pair, value in zip(acc.extra, s.extra):
+            if value is not None:
+                pair[0] += value * dt
+                pair[1] += dt
 
 
 def prune_rows(rows: list[list[Any]], now_ts: float, days: float) -> list[list[Any]]:

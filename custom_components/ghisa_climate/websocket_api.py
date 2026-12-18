@@ -201,6 +201,10 @@ HISTORY_COLUMNS = [
     "frazione_richiesta",
     "target_c",
     "flags",
+    "umidita_zona_pct",
+    "umidita_esterna_pct",
+    "radiazione_solare",
+    "vento",
 ]
 
 
@@ -220,4 +224,6 @@ async def ws_history(
     zone_id = msg.get("zone_id")
     if zone_id:
         zones = {zone_id: zones.get(zone_id, [])}
+    n = len(HISTORY_COLUMNS)
+    zones = {z: [r + [None] * (n - len(r)) for r in rows] for z, rows in zones.items()}  # righe vecchie più corte
     connection.send_result(msg["id"], {"columns": HISTORY_COLUMNS, "zones": zones})

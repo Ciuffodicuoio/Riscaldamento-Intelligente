@@ -10,6 +10,9 @@
           "outdoor_entity": "Outdoor temperature sensor",
           "outdoor_fallback_entity": "Alternative outdoor sensor",
           "weather_entity": "Weather entity",
+          "outdoor_humidity_entity": "Outdoor humidity (logging only)",
+          "solar_entity": "Solar radiation (logging only)",
+          "wind_entity": "Wind speed (logging only)",
           "sensor_validity": "Sensor data validity (minutes)",
           "max_override": "Maximum override duration (hours)",
           "boost_duration": "Default boost duration (hours)"
@@ -20,6 +23,9 @@
           "outdoor_entity": "Main outdoor sensor (ideally your own, shielded from the sun).",
           "outdoor_fallback_entity": "Used when the main one is unavailable (for example the weather station).",
           "weather_entity": "Last resort for the outdoor temperature.",
+          "outdoor_humidity_entity": "Optional. Logged in the history for learning; it does not change behaviour yet.",
+          "solar_entity": "Optional. Logged in the history for learning; it does not change behaviour yet.",
+          "wind_entity": "Optional. Logged in the history for learning; it does not change behaviour yet.",
           "sensor_validity": "A sensor without updates for longer than this is considered invalid.",
           "max_override": "A manual change or a boost never lasts longer than this.",
           "boost_duration": "Used when a boost does not specify a duration."
@@ -52,6 +58,9 @@
           "outdoor_entity": "Outdoor temperature sensor",
           "outdoor_fallback_entity": "Alternative outdoor sensor",
           "weather_entity": "Weather entity",
+          "outdoor_humidity_entity": "Outdoor humidity (logging only)",
+          "solar_entity": "Solar radiation (logging only)",
+          "wind_entity": "Wind speed (logging only)",
           "sensor_validity": "Sensor data validity (minutes)",
           "max_override": "Maximum override duration (hours)",
           "boost_duration": "Default boost duration (hours)"
@@ -62,6 +71,9 @@
           "outdoor_entity": "Main outdoor sensor (ideally your own, shielded from the sun).",
           "outdoor_fallback_entity": "Used when the main one is unavailable (for example the weather station).",
           "weather_entity": "Last resort for the outdoor temperature.",
+          "outdoor_humidity_entity": "Optional. Logged in the history for learning; it does not change behaviour yet.",
+          "solar_entity": "Optional. Logged in the history for learning; it does not change behaviour yet.",
+          "wind_entity": "Optional. Logged in the history for learning; it does not change behaviour yet.",
           "sensor_validity": "A sensor without updates for longer than this is considered invalid.",
           "max_override": "A manual change or a boost never lasts longer than this.",
           "boost_duration": "Used when a boost does not specify a duration."

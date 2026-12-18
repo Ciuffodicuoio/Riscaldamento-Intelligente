@@ -24,7 +24,7 @@ def test_time_weighted_average_and_fractions():
     add(bz, T0 + 300, temp=21.0)                          # chiude l'intervallo
     rows = add(bz, T0 + 400)                              # apre il successivo: emette il primo
     assert len(rows) == 1
-    ts, temp, out, relay, req, target, flags = rows[0]
+    ts, temp, out, relay, req, target, flags = rows[0][:7]
     assert ts == T0
     assert temp == round((20 * 100 + 21 * 200) / 300, 2)
     assert relay == round(100 / 300, 2)
@@ -84,3 +84,24 @@ def test_row_before_gap_is_emitted_at_the_gap():
     add(bz, T0 + 200, temp=20.0)  # 200 s su 300: copertura sufficiente
     rows = add(bz, T0 + 200 + 3600)  # buco: la riga parziale esce subito, non si perde
     assert [r[0] for r in rows] == [T0]
+
+
+def test_extra_quantities_are_time_weighted_and_none_when_missing():
+    bz = Bucketizer()
+    bz.add(T0, 20.0, 5.0, False, False, 21.0, 0, (50.0, 80.0, None, 4.0))          # 100 s
+    bz.add(T0 + 100, 20.0, 5.0, False, False, 21.0, 0, (60.0, None, 300.0, 10.0))  # 200 s
+    bz.add(T0 + 300, 20.0, 5.0, False, False, 21.0, 0)
+    rows = bz.add(T0 + 400, 20.0, 5.0, False, False, 21.0, 0)
+    hum, hum_out, solar, wind = rows[0][7:]
+    assert hum == round((50 * 100 + 60 * 200) / 300, 1)
+    assert hum_out == 80.0  # solo 100 s con dato: media sui soli campioni validi
+    assert solar == 300.0
+    assert wind == round((4 * 100 + 10 * 200) / 300, 1)
+
+
+def test_extra_quantities_default_to_none():
+    bz = Bucketizer()
+    add(bz, T0)
+    add(bz, T0 + 300)
+    rows = add(bz, T0 + 400)
+    assert rows[0][7:] == [None, None, None, None]

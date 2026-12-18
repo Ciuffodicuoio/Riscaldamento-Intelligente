@@ -30,7 +30,10 @@ from .const import (
     CONF_SENSOR_VALIDITY,
     CONF_SWITCH,
     CONF_TEMP_SENSORS,
+    CONF_OUTDOOR_HUMIDITY_ENTITY,
+    CONF_SOLAR_ENTITY,
     CONF_WEATHER_ENTITY,
+    CONF_WIND_ENTITY,
     CONF_WINDOW_CLOSE_DELAY,
     CONF_WINDOW_OPEN_DELAY,
     CONF_WINDOWS,
@@ -65,6 +68,9 @@ class GeneralConfig:
     absence_delay: float = DEFAULT_ABSENCE_DELAY
     outdoor_entity: str | None = None
     outdoor_fallback_entity: str | None = None
+    outdoor_humidity_entity: str | None = None
+    solar_entity: str | None = None
+    wind_entity: str | None = None
     weather_entity: str | None = None
     sensor_validity: float = DEFAULT_SENSOR_VALIDITY
     max_override: float = DEFAULT_MAX_OVERRIDE  # ore
@@ -91,6 +97,9 @@ class GeneralConfig:
             outdoor_entity=data.get(CONF_OUTDOOR_ENTITY) or None,
             outdoor_fallback_entity=data.get(CONF_OUTDOOR_FALLBACK_ENTITY) or None,
             weather_entity=data.get(CONF_WEATHER_ENTITY) or None,
+            outdoor_humidity_entity=data.get(CONF_OUTDOOR_HUMIDITY_ENTITY) or None,
+            solar_entity=data.get(CONF_SOLAR_ENTITY) or None,
+            wind_entity=data.get(CONF_WIND_ENTITY) or None,
             sensor_validity=float(
                 data.get(CONF_SENSOR_VALIDITY, DEFAULT_SENSOR_VALIDITY)
             ),

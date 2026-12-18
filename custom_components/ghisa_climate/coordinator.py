@@ -132,6 +132,7 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         self._buckets: dict[str, Bucketizer] = {}
         self._model: dict[str, dict[str, Any]] = {}  # modello appreso per zona (osservazione)
         self._next_model_ts = 0.0
+        self._extras: tuple[float | None, float | None, float | None] = (None, None, None)
         self._zone_by_switch = {z.switch: z for z in self.zones}
 
     # ------------------------------------------------------------------ listeners
@@ -271,6 +272,31 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
             if now - stamp <= timedelta(hours=OUTDOOR_LAST_VALID_MAX_AGE_H):
                 return value, OUTDOOR_LAST_VALID
         return None, OUTDOOR_NONE
+
+    def _weather_extras(self, now: datetime) -> tuple[float | None, float | None, float | None]:
+        """Umidità esterna, radiazione solare, vento: solo per lo storico (nessun effetto sul controllo).
+
+        Senza entità dedicate, umidità e vento si leggono dall'entità meteo se li espone
+        (il vento nell'unità in cui la espone, che può essere km/h o m/s).
+        """
+        g = self.general
+        hum = self._numeric(g.outdoor_humidity_entity, value_range=(0.0, 100.0), now=now)
+        solar = self._numeric(g.solar_entity, value_range=(0.0, 1800.0), now=now)
+        wind = self._numeric(g.wind_entity, value_range=(0.0, 200.0), now=now)
+        if g.weather_entity and (hum is None or wind is None):
+            state = self.hass.states.get(g.weather_entity)
+            if state is not None and state.state not in _INVALID_STATES:
+                def attr(name: str, lo: float, hi: float) -> float | None:
+                    try:
+                        v = float(state.attributes.get(name))
+                    except (TypeError, ValueError):
+                        return None
+                    return v if math.isfinite(v) and lo <= v <= hi else None
+                if hum is None:
+                    hum = attr("humidity", 0.0, 100.0)
+                if wind is None:
+                    wind = attr("wind_speed", 0.0, 200.0)
+        return hum, solar, wind
 
     def _zone_snapshot(
         self, zone: ZoneConfig, now: datetime, present: bool | None
@@ -657,7 +683,8 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
         bucketizer = self._buckets.setdefault(zone.id, Bucketizer())
         rows = bucketizer.add(
             now.timestamp(), snap.control_temp, outdoor, snap.relay_on, heat,
-            (snap.target + snap.compensation) if snap.target is not None else None, flags
+            (snap.target + snap.compensation) if snap.target is not None else None, flags,
+            (snap.humidity, *self._extras),
         )
         self.history.append(zone.id, rows, now.timestamp(), self.general.history_days)
 
@@ -712,6 +739,7 @@ class GhisaCoordinator(DataUpdateCoordinator[GhisaData]):
             self.store.presence_mode, sources, now, self.general.absence_delay
         )
         outdoor, outdoor_source = self._outdoor(now)
+        self._extras = self._weather_extras(now)
 
         self._refresh_model(now)
         zones = {z.id: self._zone_snapshot(z, now, present) for z in self.zones}

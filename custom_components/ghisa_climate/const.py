@@ -9,7 +9,7 @@ STORAGE_VERSION = 1
 # Card servita dall'integrazione (nessuna risorsa da aggiungere a mano)
 FRONTEND_URL_PATH = "/ghisa_climate_static"
 FRONTEND_CARD_FILE = "ghisa-climate-card.js"
-CARD_VERSION = "0.4.0"
+CARD_VERSION = "0.4.1"
 
 # --- Struttura delle options della config entry -------------------------------
 CONF_GENERAL = "general"
@@ -21,6 +21,9 @@ CONF_ABSENCE_DELAY = "absence_delay"  # minuti
 CONF_OUTDOOR_ENTITY = "outdoor_entity"
 CONF_OUTDOOR_FALLBACK_ENTITY = "outdoor_fallback_entity"
 CONF_WEATHER_ENTITY = "weather_entity"
+CONF_OUTDOOR_HUMIDITY_ENTITY = "outdoor_humidity_entity"
+CONF_SOLAR_ENTITY = "solar_entity"
+CONF_WIND_ENTITY = "wind_entity"
 CONF_SENSOR_VALIDITY = "sensor_validity"  # minuti
 CONF_MAX_OVERRIDE = "max_override"  # ore
 CONF_BOOST_DURATION = "boost_duration"  # ore

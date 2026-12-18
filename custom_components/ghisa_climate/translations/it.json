@@ -10,6 +10,9 @@
           "outdoor_entity": "Sensore temperatura esterna",
           "outdoor_fallback_entity": "Sensore esterno alternativo",
           "weather_entity": "Entità meteo",
+          "outdoor_humidity_entity": "Umidità esterna (solo registrazione)",
+          "solar_entity": "Radiazione solare (solo registrazione)",
+          "wind_entity": "Velocità del vento (solo registrazione)",
           "sensor_validity": "Validità dei dati dei sensori (minuti)",
           "max_override": "Durata massima override (ore)",
           "boost_duration": "Durata predefinita del boost (ore)"
@@ -20,6 +23,9 @@
           "outdoor_entity": "Sensore esterno principale (idealmente tuo e riparato dal sole).",
           "outdoor_fallback_entity": "Usato se il principale non è disponibile (per esempio la stazione meteo).",
           "weather_entity": "Ultima risorsa per la temperatura esterna.",
+          "outdoor_humidity_entity": "Facoltativo. Si registra nello storico per l'apprendimento; per ora non cambia il comportamento.",
+          "solar_entity": "Facoltativo. Si registra nello storico per l'apprendimento; per ora non cambia il comportamento.",
+          "wind_entity": "Facoltativo. Si registra nello storico per l'apprendimento; per ora non cambia il comportamento.",
           "sensor_validity": "Oltre questo tempo senza aggiornamenti un sensore viene considerato non valido.",
           "max_override": "Una regolazione manuale o un boost non durano mai più di così.",
           "boost_duration": "Usata quando il boost non specifica una durata."
@@ -52,6 +58,9 @@
           "outdoor_entity": "Sensore temperatura esterna",
           "outdoor_fallback_entity": "Sensore esterno alternativo",
           "weather_entity": "Entità meteo",
+          "outdoor_humidity_entity": "Umidità esterna (solo registrazione)",
+          "solar_entity": "Radiazione solare (solo registrazione)",
+          "wind_entity": "Velocità del vento (solo registrazione)",
           "sensor_validity": "Validità dei dati dei sensori (minuti)",
           "max_override": "Durata massima override (ore)",
           "boost_duration": "Durata predefinita del boost (ore)"
@@ -62,6 +71,9 @@
           "outdoor_entity": "Sensore esterno principale (idealmente tuo e riparato dal sole).",
           "outdoor_fallback_entity": "Usato se il principale non è disponibile (per esempio la stazione meteo).",
           "weather_entity": "Ultima risorsa per la temperatura esterna.",
+          "outdoor_humidity_entity": "Facoltativo. Si registra nello storico per l'apprendimento; per ora non cambia il comportamento.",
+          "solar_entity": "Facoltativo. Si registra nello storico per l'apprendimento; per ora non cambia il comportamento.",
+          "wind_entity": "Facoltativo. Si registra nello storico per l'apprendimento; per ora non cambia il comportamento.",
           "sensor_validity": "Oltre questo tempo senza aggiornamenti un sensore viene considerato non valido.",
           "max_override": "Una regolazione manuale o un boost non durano mai più di così.",
           "boost_duration": "Usata quando il boost non specifica una durata."

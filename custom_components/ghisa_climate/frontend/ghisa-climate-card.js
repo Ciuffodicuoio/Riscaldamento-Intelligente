@@ -3,7 +3,7 @@
  * Componente web senza dipendenze: anello del termostato, comandi, editor delle
  * fasce settimanali, ferie e registro delle decisioni.
  */
-const CARD_VERSION = "0.4.0";
+const CARD_VERSION = "0.4.1";
 const CARD_TAG = "ghisa-climate-card";
 const EDITOR_TAG = "ghisa-climate-card-editor";
 

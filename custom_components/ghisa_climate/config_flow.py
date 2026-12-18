@@ -42,7 +42,10 @@ from .const import (
     CONF_SENSOR_VALIDITY,
     CONF_SWITCH,
     CONF_TEMP_SENSORS,
+    CONF_OUTDOOR_HUMIDITY_ENTITY,
+    CONF_SOLAR_ENTITY,
     CONF_WEATHER_ENTITY,
+    CONF_WIND_ENTITY,
     CONF_WINDOW_CLOSE_DELAY,
     CONF_WINDOW_OPEN_DELAY,
     CONF_WINDOWS,
@@ -119,6 +122,9 @@ def general_schema() -> vol.Schema:
                 "sensor", device_class="temperature"
             ),
             vol.Optional(CONF_WEATHER_ENTITY): _entity("weather"),
+            vol.Optional(CONF_OUTDOOR_HUMIDITY_ENTITY): _entity("sensor", device_class="humidity"),
+            vol.Optional(CONF_SOLAR_ENTITY): _entity("sensor", device_class="irradiance"),
+            vol.Optional(CONF_WIND_ENTITY): _entity("sensor", device_class="wind_speed"),
             vol.Optional(
                 CONF_SENSOR_VALIDITY, default=DEFAULT_SENSOR_VALIDITY
             ): _number(10, 720, 5, "min"),
@@ -215,7 +221,14 @@ def clean_general(user_input: dict[str, Any]) -> dict[str, Any]:
             user_input.get(CONF_BOOST_DURATION, DEFAULT_BOOST_DURATION)
         ),
     }
-    for key in (CONF_OUTDOOR_ENTITY, CONF_OUTDOOR_FALLBACK_ENTITY, CONF_WEATHER_ENTITY):
+    for key in (
+        CONF_OUTDOOR_ENTITY,
+        CONF_OUTDOOR_FALLBACK_ENTITY,
+        CONF_WEATHER_ENTITY,
+        CONF_OUTDOOR_HUMIDITY_ENTITY,
+        CONF_SOLAR_ENTITY,
+        CONF_WIND_ENTITY,
+    ):
         if user_input.get(key):
             cleaned[key] = user_input[key]
     return cleaned

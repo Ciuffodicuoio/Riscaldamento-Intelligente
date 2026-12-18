@@ -12,10 +12,12 @@
 Integrazione per Home Assistant: termostato per zone con schedule settimanale, ferie, boost e
 algoritmo intelligente (modo predittivo in arrivo) pensato per impianti a termosifoni in ghisa (alta inerzia termica).
 
-> **Stato: v0.4.0 (parte 1), fase sperimentale.** Controller classico (isteresi per la ghisa, tempi
+> **Stato: v0.4.1, fase sperimentale.** Controller classico (isteresi per la ghisa, tempi
 > minimi, preriscaldo, antigelo, ripiego senza sensori) che pilota i relè, più, in sola osservazione:
 > modello termico appreso (guadagno °C/h per zona, sensore `…_modello_guadagno`) ed esportazione
-> dello storico in CSV dalla card (scheda Registro). **Novità opzionale, spenta di default:**
+> dello storico in CSV dalla card (scheda Registro). Lo storico registra anche umidità della zona,
+> umidità esterna, radiazione solare e vento (entità facoltative in Opzioni → Generale; solo
+> registrazione, non cambiano il comportamento). **Novità opzionale, spenta di default:**
 > compensazione climatica del target (Opzioni → Parametri avanzati: °C in più per ogni °C sotto il
 > riferimento esterno, con tetto). Parte in modalità "Solo simulazione" finché non spegni
 > `switch.riscaldamento_simulazione`. Il modo predittivo arriva nelle parti successive.

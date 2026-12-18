@@ -335,7 +335,7 @@ async def test_history_collects_rows_and_survives_flush(hass, setup, freezer):
         await tick(hass, setup, freezer, 1)
     rows = setup.history.zones["giorno"]
     assert len(rows) >= 2
-    ts, t, out, relay, req, target, flags = rows[-1]
+    ts, t, out, relay, req, target, flags = rows[-1][:7]
     assert t == 20.0 and out == 8.0 and target == 19.0
     assert flags & 4  # simulazione
     await setup.history.async_flush()
@@ -570,8 +570,61 @@ async def test_history_export_needs_admin_and_returns_rows(hass, setup, hass_ws_
     admin = await hass_ws_client(hass)
     await admin.send_json({"id": 1, "type": f"{DOMAIN}/history", "zone_id": "giorno"})
     res = (await admin.receive_json())["result"]
-    assert res["zones"]["giorno"] == [[1, 20.0, 5.0, 0.5, 0.5, 21.0, 2]]
-    assert res["columns"][1] == "temperatura_c"
+    # le righe vecchie (7 valori) vengono completate con None: stesse colonne per tutte
+    assert res["zones"]["giorno"] == [[1, 20.0, 5.0, 0.5, 0.5, 21.0, 2, None, None, None, None]]
+    assert res["columns"][1] == "temperatura_c" and len(res["columns"]) == 11
     reader = await hass_ws_client(hass, hass_read_only_access_token)
     await reader.send_json({"id": 1, "type": f"{DOMAIN}/history", "zone_id": "giorno"})
     assert (await reader.receive_json())["success"] is False
+
+
+# ------------------------------------- v0.4.1: umidità, sole e vento nello storico
+async def test_history_records_humidity_solar_and_wind(hass, setup, freezer):
+    from dataclasses import replace
+
+    setup.general = replace(
+        setup.general,
+        outdoor_humidity_entity="sensor.umid_est",
+        solar_entity="sensor.sole",
+        wind_entity="sensor.vento",
+    )
+    from dataclasses import replace as _r
+
+    setup.zones = [_r(z, humidity_sensors=("sensor.umid_zona",)) if z.id == "giorno" else z for z in setup.zones]
+    for _ in range(14):
+        hass.states.async_set("sensor.umid_zona", "45", {"device_class": "humidity"}, force_update=True)
+        hass.states.async_set("sensor.umid_est", "70", force_update=True)
+        hass.states.async_set("sensor.sole", "250", force_update=True)
+        hass.states.async_set("sensor.vento", "12", force_update=True)
+        await tick(hass, setup, freezer, 1)
+    row = setup.history.zones["giorno"][-1]
+    assert row[8:] == [70.0, 250.0, 12.0]
+    assert row[7] == 45.0  # umidità della zona
+
+
+async def test_history_extras_fall_back_to_weather_entity(hass, setup, freezer):
+    from dataclasses import replace
+
+    hass.states.async_set("weather.casa", "sunny", {"temperature": 8, "humidity": 64, "wind_speed": 9.5})
+    setup.general = replace(setup.general, weather_entity="weather.casa")
+    for _ in range(14):
+        await tick(hass, setup, freezer, 1)
+    row = setup.history.zones["giorno"][-1]
+    assert row[8] == 64.0 and row[10] == 9.5 and row[9] is None  # niente sole dall'entità meteo
+
+
+async def test_history_extras_missing_are_none_not_zero(hass, setup, freezer):
+    for _ in range(14):
+        await tick(hass, setup, freezer, 1)
+    assert setup.history.zones["giorno"][-1][8:] == [None, None, None]
+
+
+def test_general_options_keep_the_new_optional_entities():
+    from custom_components.ghisa_climate.config_flow import clean_general, general_schema
+
+    schema = general_schema()
+    data = schema({"outdoor_humidity_entity": "sensor.a", "solar_entity": "sensor.b", "wind_entity": "sensor.c"})
+    cleaned = clean_general(data)
+    assert cleaned["outdoor_humidity_entity"] == "sensor.a"
+    assert cleaned["solar_entity"] == "sensor.b" and cleaned["wind_entity"] == "sensor.c"
+    assert "solar_entity" not in clean_general({"solar_entity": ""})  # campo svuotato: non si salva
